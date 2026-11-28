@@ -27,6 +27,58 @@ const PRELOAD_LEAD_SEC = 15
 const DEFAULT_MANUAL_CROSSFADE_SEC = 1.75
 const DEFAULT_EARLY_SKIP_THRESHOLD_SEC = 20
 
+function mergeTrackPreservingPeaks(prev: TrackRecord, next: TrackRecord): TrackRecord {
+  if (next.waveformPeaks !== null || prev.waveformPeaks === null || prev.id !== next.id) {
+    return next
+  }
+  return {
+    ...next,
+    waveformPeaks: prev.waveformPeaks
+  }
+}
+
+function didTrackDisplayOrLikeChange(prev: TrackRecord, next: TrackRecord): boolean {
+  return (
+    Boolean(prev.isLiked) !== Boolean(next.isLiked) ||
+    (prev.likedAt ?? null) !== (next.likedAt ?? null) ||
+    prev.title !== next.title ||
+    prev.artist !== next.artist ||
+    prev.album !== next.album ||
+    prev.artworkPath !== next.artworkPath ||
+    prev.bpm !== next.bpm ||
+    prev.camelotKey !== next.camelotKey ||
+    prev.musicalKey !== next.musicalKey ||
+    prev.genre !== next.genre ||
+    prev.energy !== next.energy ||
+    prev.duration !== next.duration ||
+    prev.introCueSec !== next.introCueSec ||
+    prev.outroCueSec !== next.outroCueSec ||
+    prev.replaygainDb !== next.replaygainDb ||
+    prev.analysisStatus !== next.analysisStatus ||
+    (prev.metadataEditedAt ?? null) !== (next.metadataEditedAt ?? null)
+  )
+}
+
+function didCandidateMixDataChange(prev: TrackRecord, next: TrackRecord): boolean {
+  return (
+    prev.title !== next.title ||
+    prev.artist !== next.artist ||
+    prev.album !== next.album ||
+    prev.artworkPath !== next.artworkPath ||
+    prev.bpm !== next.bpm ||
+    prev.camelotKey !== next.camelotKey ||
+    prev.musicalKey !== next.musicalKey ||
+    prev.energy !== next.energy ||
+    prev.genre !== next.genre ||
+    prev.duration !== next.duration ||
+    prev.introCueSec !== next.introCueSec ||
+    prev.outroCueSec !== next.outroCueSec ||
+    prev.replaygainDb !== next.replaygainDb ||
+    prev.analysisStatus !== next.analysisStatus ||
+    (prev.metadataEditedAt ?? null) !== (next.metadataEditedAt ?? null)
+  )
+}
+
 type QueueListener = (queue: AutoDjQueueItem[]) => void
 type ConfigListener = (config: AutoDjConfig) => void
 type ActiveTrackListener = (track: TrackRecord | null, source: 'manual' | 'autodj') => void
@@ -171,11 +223,12 @@ export class TransitionScheduler {
   }
 
   setCandidates(tracks: TrackRecord[]): void {
+    const prevScoped = this.config.scope.type === 'playlist' ? [] : this.getScopedCandidates()
     this.allTracks = tracks.filter((t) => !t.isMissing)
+    const freshById = new Map(this.allTracks.map((t) => [t.id, t]))
 
     // Keep playbackList metadata fresh (e.g., after DSP analysis finishes)
     if (this.playbackList.length > 0) {
-      const freshById = new Map(this.allTracks.map((t) => [t.id, t]))
       this.playbackList = this.playbackList
         .map((t) => freshById.get(t.id) ?? t)
         .filter((t) => !t.isMissing)
@@ -183,30 +236,20 @@ export class TransitionScheduler {
 
     // Keep activeTrack metadata in sync if analysis or metadata/like state changed
     if (this.activeTrack) {
-      const updated = this.allTracks.find((t) => t.id === this.activeTrack!.id)
+      const updated = freshById.get(this.activeTrack.id)
       if (updated) {
-        const activeChanged =
-          Boolean(this.activeTrack.isLiked) !== Boolean(updated.isLiked) ||
-          (this.activeTrack.likedAt ?? null) !== (updated.likedAt ?? null) ||
-          this.activeTrack.title !== updated.title ||
-          this.activeTrack.artist !== updated.artist ||
-          this.activeTrack.album !== updated.album ||
-          this.activeTrack.artworkPath !== updated.artworkPath ||
-          this.activeTrack.bpm !== updated.bpm ||
-          this.activeTrack.camelotKey !== updated.camelotKey ||
-          this.activeTrack.genre !== updated.genre ||
-          this.activeTrack.energy !== updated.energy ||
-          this.activeTrack.metadataEditedAt !== updated.metadataEditedAt
-        this.activeTrack = updated
+        const activeChanged = didTrackDisplayOrLikeChange(this.activeTrack, updated)
+        const mergedActive = mergeTrackPreservingPeaks(this.activeTrack, updated)
+        this.activeTrack = mergedActive
         this.session = {
           ...this.session,
           anchor: {
             ...this.session.anchor,
-            bpm: updated.bpm,
-            camelotKey: updated.camelotKey,
-            genre: updated.genre,
-            energy: updated.energy,
-            artist: updated.artist
+            bpm: mergedActive.bpm,
+            camelotKey: mergedActive.camelotKey,
+            genre: mergedActive.genre,
+            energy: mergedActive.energy,
+            artist: mergedActive.artist
           }
         }
         if (activeChanged) {
@@ -215,12 +258,48 @@ export class TransitionScheduler {
       }
     }
 
+    let queueTrackPatched = false
+    if (this.queue.length > 0) {
+      this.queue = this.queue.map((item) => {
+        const updated = freshById.get(item.track.id)
+        if (!updated) return item
+        if (didTrackDisplayOrLikeChange(item.track, updated)) {
+          queueTrackPatched = true
+        }
+        return {
+          ...item,
+          track: mergeTrackPreservingPeaks(item.track, updated)
+        }
+      })
+    }
+
     if (this.config.scope.type === 'playlist') {
       void this.refreshPlaylistScope(this.config.scope.playlistId)
       return
     }
 
-    this.regenerateQueue(true)
+    const nextScoped = this.getScopedCandidates()
+    let shouldRegenerate =
+      prevScoped.length !== nextScoped.length ||
+      (this.queue.length === 0 && nextScoped.length > 0)
+
+    if (!shouldRegenerate) {
+      for (let i = 0; i < prevScoped.length; i++) {
+        if (
+          prevScoped[i].id !== nextScoped[i].id ||
+          didCandidateMixDataChange(prevScoped[i], nextScoped[i])
+        ) {
+          shouldRegenerate = true
+          break
+        }
+      }
+    }
+
+    if (shouldRegenerate) {
+      this.regenerateQueue(true)
+    } else if (queueTrackPatched) {
+      this.emitQueue()
+    }
   }
 
   setConfig(partial: Partial<AutoDjConfig>): void {

@@ -107,6 +107,8 @@ export function PlayerBar() {
           <div className="flex shrink-0 items-center gap-0.5">
             <button
               type="button"
+              onMouseDown={(e) => e.stopPropagation()}
+              onPointerDown={(e) => e.stopPropagation()}
               onClick={(e) => {
                 e.stopPropagation()
                 void toggleTrackLike(activeTrack.id)
@@ -130,6 +132,8 @@ export function PlayerBar() {
             </button>
             <button
               type="button"
+              onMouseDown={(e) => e.stopPropagation()}
+              onPointerDown={(e) => e.stopPropagation()}
               onClick={(e) => {
                 e.stopPropagation()
                 openTrackInfo(activeTrack)

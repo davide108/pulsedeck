@@ -24,5 +24,8 @@
     "src/preload/**/*",
     "src/shared/**/*",
     "tests/**/*"
+  ],
+  "exclude": [
+    "tests/**/*.web.test.ts"
   ]
 }

@@ -33,6 +33,7 @@ export default defineConfig({
   },
   renderer: {
     resolve: {
+      dedupe: ['react', 'react-dom'],
       alias: {
         '@': resolve(__dirname, 'src/renderer/src'),
         '@shared': resolve(__dirname, 'src/shared')
@@ -40,7 +41,20 @@ export default defineConfig({
     },
     build: {
       minify: true,
-      cssMinify: true
+      cssMinify: true,
+      rolldownOptions: {
+        output: {
+          codeSplitting: {
+            groups: [
+              {
+                name: 'react-vendor',
+                test: /[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/,
+                priority: 20
+              }
+            ]
+          }
+        }
+      }
     },
     plugins: [react()]
   }

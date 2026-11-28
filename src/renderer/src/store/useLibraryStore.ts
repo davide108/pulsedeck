@@ -158,6 +158,8 @@ function isUnfilteredDefaultQuery(filter: TrackQueryFilter): boolean {
 }
 
 export const useLibraryStore = create<LibraryState>((set, get) => {
+  const likeMutationSeq = new Map<number, number>()
+
   const runTrackMutation = async (
     mutate: () => Promise<TrackRecord | null>,
     fallbackError: string
@@ -584,6 +586,9 @@ export const useLibraryStore = create<LibraryState>((set, get) => {
     const nextLikedAt = nextLiked ? (existing?.likedAt ?? Date.now()) : null
     const likedDelta = existing ? (nextLiked === prevLiked ? 0 : nextLiked ? 1 : -1) : 0
 
+    const seq = (likeMutationSeq.get(trackId) ?? 0) + 1
+    likeMutationSeq.set(trackId, seq)
+
     const applyLikePatch = (track: TrackRecord): TrackRecord =>
       track.id === trackId ? { ...track, isLiked: nextLiked, likedAt: nextLikedAt } : track
 
@@ -612,34 +617,50 @@ export const useLibraryStore = create<LibraryState>((set, get) => {
     }
 
     try {
-      const updated = await window.api.tracks.toggleLike(trackId, liked)
+      const updated = await window.api.tracks.toggleLike(trackId, nextLiked)
+      if (likeMutationSeq.get(trackId) !== seq) {
+        return updated
+      }
+
       if (updated) {
+        const listUpdated =
+          updated.waveformPeaks !== null ? { ...updated, waveformPeaks: null } : updated
         set((state) => {
           const inLikedSmartView = state.activeView === 'smart' && state.activeSmartView === 'liked'
           const nextTracks =
             inLikedSmartView && !updated.isLiked
               ? state.tracks.filter((t) => t.id !== updated.id)
-              : state.tracks.map((t) => (t.id === updated.id ? updated : t))
+              : state.tracks.map((t) => (t.id === updated.id ? listUpdated : t))
           return {
             tracks: nextTracks,
-            allTracks: state.allTracks.map((t) => (t.id === updated.id ? updated : t)),
+            allTracks: state.allTracks.map((t) => (t.id === updated.id ? listUpdated : t)),
             editingTrack: state.editingTrack?.id === updated.id ? updated : state.editingTrack
           }
         })
         usePlayerStore.getState().refreshActiveTrack(updated)
+
+        if (
+          get().activeView === 'smart' &&
+          get().activeSmartView === 'liked' &&
+          updated.isLiked &&
+          !get().tracks.some((t) => t.id === updated.id)
+        ) {
+          void get().refreshTracks()
+        }
       }
-      await get().refreshAll()
       return updated
     } catch (err) {
-      set({
-        tracks: prevTracks,
-        allTracks: prevAllTracks,
-        editingTrack: prevEditingTrack,
-        facets: prevFacets,
-        errorMessage: err instanceof Error ? err.message : 'Failed to toggle liked status'
-      })
-      if (existing) {
-        usePlayerStore.getState().refreshActiveTrack(existing)
+      if (likeMutationSeq.get(trackId) === seq) {
+        set({
+          tracks: prevTracks,
+          allTracks: prevAllTracks,
+          editingTrack: prevEditingTrack,
+          facets: prevFacets,
+          errorMessage: err instanceof Error ? err.message : 'Failed to toggle liked status'
+        })
+        if (existing) {
+          usePlayerStore.getState().refreshActiveTrack(existing)
+        }
       }
       return null
     }

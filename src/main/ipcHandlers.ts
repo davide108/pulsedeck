@@ -224,13 +224,7 @@ export function registerIpcHandlers(deps: IpcHandlerDeps): void {
 
   ipcMain.handle(
     IPC_CHANNELS.TRACKS_TOGGLE_LIKE,
-    (_event, trackId: number, liked?: boolean) => {
-      const updated = repos.tracks.toggleLike(trackId, liked)
-      if (updated) {
-        emitTracksChanged()
-      }
-      return updated
-    }
+    (_event, trackId: number, liked?: boolean) => repos.tracks.toggleLike(trackId, liked)
   )
 
   ipcMain.handle(

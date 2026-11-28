@@ -111,6 +111,15 @@ const MAX_WAVEFORM_PEAKS_CACHE = 24
 const waveformPeaksCache = new Map<number, number[]>()
 const waveformPeaksInFlight = new Map<number, Promise<number[] | null>>()
 
+function areWaveformPeaksEqual(a: number[], b: number[]): boolean {
+  if (a === b) return true
+  if (a.length !== b.length) return false
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] !== b[i]) return false
+  }
+  return true
+}
+
 function getCachedWaveformPeaks(trackId: number): number[] | undefined {
   const hit = waveformPeaksCache.get(trackId)
   if (hit !== undefined) {
@@ -120,16 +129,56 @@ function getCachedWaveformPeaks(trackId: number): number[] | undefined {
   return hit
 }
 
-function setCachedWaveformPeaks(trackId: number, peaks: number[]): void {
-  if (waveformPeaksCache.has(trackId)) {
+function setCachedWaveformPeaks(trackId: number, peaks: number[]): number[] {
+  const existing = waveformPeaksCache.get(trackId)
+  if (existing !== undefined) {
     waveformPeaksCache.delete(trackId)
-  } else if (waveformPeaksCache.size >= MAX_WAVEFORM_PEAKS_CACHE) {
+    const canonical = areWaveformPeaksEqual(existing, peaks) ? existing : peaks
+    waveformPeaksCache.set(trackId, canonical)
+    return canonical
+  }
+  if (waveformPeaksCache.size >= MAX_WAVEFORM_PEAKS_CACHE) {
     const oldestKey = waveformPeaksCache.keys().next().value
     if (oldestKey !== undefined) {
       waveformPeaksCache.delete(oldestKey)
     }
   }
   waveformPeaksCache.set(trackId, peaks)
+  return peaks
+}
+
+function isSameTrackSnapshot(a: TrackRecord | null, b: TrackRecord | null): boolean {
+  if (a === b) return true
+  if (!a || !b) return false
+  return (
+    a.id === b.id &&
+    a.title === b.title &&
+    a.artist === b.artist &&
+    a.album === b.album &&
+    a.albumArtist === b.albumArtist &&
+    a.genre === b.genre &&
+    a.year === b.year &&
+    a.trackNumber === b.trackNumber &&
+    a.duration === b.duration &&
+    a.artworkPath === b.artworkPath &&
+    a.bpm === b.bpm &&
+    a.bpmSource === b.bpmSource &&
+    a.musicalKey === b.musicalKey &&
+    a.camelotKey === b.camelotKey &&
+    a.keySource === b.keySource &&
+    a.replaygainDb === b.replaygainDb &&
+    a.energy === b.energy &&
+    a.waveformPeaks === b.waveformPeaks &&
+    a.introCueSec === b.introCueSec &&
+    a.outroCueSec === b.outroCueSec &&
+    a.analysisStatus === b.analysisStatus &&
+    a.isMissing === b.isMissing &&
+    a.playCount === b.playCount &&
+    a.lastPlayedAt === b.lastPlayedAt &&
+    (a.metadataEditedAt ?? null) === (b.metadataEditedAt ?? null) &&
+    Boolean(a.isLiked) === Boolean(b.isLiked) &&
+    (a.likedAt ?? null) === (b.likedAt ?? null)
+  )
 }
 
 interface PlayerState {
@@ -311,8 +360,8 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
   const hydrateTrackPeaks = (track: TrackRecord | null): TrackRecord | null => {
     if (!track) return null
     if (track.waveformPeaks !== null) {
-      setCachedWaveformPeaks(track.id, track.waveformPeaks)
-      return track
+      const canonical = setCachedWaveformPeaks(track.id, track.waveformPeaks)
+      return canonical === track.waveformPeaks ? track : { ...track, waveformPeaks: canonical }
     }
     const cached = getCachedWaveformPeaks(track.id)
     if (cached !== undefined) {
@@ -322,6 +371,18 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
       void requestWaveformPeaks(track.id)
     }
     return track
+  }
+
+  const mergeTrackPreservingPeaks = (
+    prev: TrackRecord | null | undefined,
+    next: TrackRecord
+  ): TrackRecord => {
+    const hydrated = hydrateTrackPeaks(next) ?? next
+    if (hydrated.waveformPeaks === null && prev && prev.id === hydrated.id && prev.waveformPeaks !== null) {
+      const canonical = setCachedWaveformPeaks(hydrated.id, prev.waveformPeaks)
+      return { ...hydrated, waveformPeaks: canonical }
+    }
+    return hydrated
   }
 
   const stopTelemetryLoop = () => {
@@ -543,7 +604,13 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
       })
 
       const unsubActive = nextScheduler.onActiveTrackChange((activeTrack, activeSource) => {
-        set({ activeTrack, activeSource })
+        const merged = activeTrack
+          ? mergeTrackPreservingPeaks(get().activeTrack, activeTrack)
+          : null
+        if (merged) {
+          nextEngine.updateLoadedTrack(merged)
+        }
+        set({ activeTrack: merged, activeSource })
         syncTelemetryOnce()
         ensureTelemetryLoop()
       })
@@ -621,15 +688,65 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
     },
 
     syncLibraryTracks: (tracks) => {
-      set({ libraryTracks: tracks })
-      scheduler?.setCandidates(tracks)
-      const currentActive = get().activeTrack
-      if (currentActive) {
-        const refreshed = tracks.find((t) => t.id === currentActive.id)
-        if (refreshed) {
-          set({ activeTrack: refreshed })
+      const prevState = get()
+      const byId = new Map(tracks.map((t) => [t.id, t]))
+
+      let nextDeckA = prevState.telemetry.decks.A
+      if (nextDeckA.track) {
+        const refreshedDeckA = byId.get(nextDeckA.track.id)
+        if (refreshedDeckA) {
+          const mergedDeckA = mergeTrackPreservingPeaks(nextDeckA.track, refreshedDeckA)
+          engine?.updateLoadedTrack(mergedDeckA)
+          if (!isSameTrackSnapshot(nextDeckA.track, mergedDeckA)) {
+            nextDeckA = { ...nextDeckA, track: mergedDeckA }
+          }
         }
       }
+
+      let nextDeckB = prevState.telemetry.decks.B
+      if (nextDeckB.track) {
+        const refreshedDeckB = byId.get(nextDeckB.track.id)
+        if (refreshedDeckB) {
+          const mergedDeckB = mergeTrackPreservingPeaks(nextDeckB.track, refreshedDeckB)
+          engine?.updateLoadedTrack(mergedDeckB)
+          if (!isSameTrackSnapshot(nextDeckB.track, mergedDeckB)) {
+            nextDeckB = { ...nextDeckB, track: mergedDeckB }
+          }
+        }
+      }
+
+      let nextActiveTrack = prevState.activeTrack
+      if (nextActiveTrack) {
+        const refreshedActive = byId.get(nextActiveTrack.id)
+        if (refreshedActive) {
+          const mergedActive = mergeTrackPreservingPeaks(nextActiveTrack, refreshedActive)
+          engine?.updateLoadedTrack(mergedActive)
+          if (!isSameTrackSnapshot(nextActiveTrack, mergedActive)) {
+            nextActiveTrack = mergedActive
+          }
+        }
+      }
+
+      const decksChanged =
+        nextDeckA !== prevState.telemetry.decks.A || nextDeckB !== prevState.telemetry.decks.B
+
+      set({
+        libraryTracks: tracks,
+        ...(nextActiveTrack !== prevState.activeTrack ? { activeTrack: nextActiveTrack } : {}),
+        ...(decksChanged
+          ? {
+              telemetry: {
+                ...prevState.telemetry,
+                decks: {
+                  A: nextDeckA,
+                  B: nextDeckB
+                }
+              }
+            }
+          : {})
+      })
+
+      scheduler?.setCandidates(tracks)
       if (get().librarySettings.autoAnalyzeEnabled) {
         analysisManager?.scheduleCheck(250)
       }
@@ -639,19 +756,60 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
       if (track.waveformPeaks !== null) {
         setCachedWaveformPeaks(track.id, track.waveformPeaks)
       }
-      const hydrated = hydrateTrackPeaks(track) ?? track
+
+      const prevState = get()
+      const fallbackPrev =
+        (prevState.activeTrack?.id === track.id ? prevState.activeTrack : null) ??
+        (prevState.telemetry.decks.A.track?.id === track.id ? prevState.telemetry.decks.A.track : null) ??
+        (prevState.telemetry.decks.B.track?.id === track.id ? prevState.telemetry.decks.B.track : null)
+
+      const merged = mergeTrackPreservingPeaks(fallbackPrev, track)
+      engine?.updateLoadedTrack(merged)
+
+      const listTrack = track.waveformPeaks !== null ? { ...track, waveformPeaks: null } : track
+
       set((state) => {
         const hasTrack = state.libraryTracks.some((t) => t.id === track.id)
         const nextLibraryTracks = hasTrack
-          ? state.libraryTracks.map((t) => (t.id === track.id ? track : t))
+          ? state.libraryTracks.map((t) => (t.id === track.id ? listTrack : t))
           : state.libraryTracks
+
         const nextActiveTrack =
-          state.activeTrack?.id === hydrated.id ? hydrated : state.activeTrack
+          state.activeTrack?.id === merged.id
+            ? mergeTrackPreservingPeaks(state.activeTrack, merged)
+            : state.activeTrack
+
+        const prevDeckA = state.telemetry.decks.A
+        const nextDeckA =
+          prevDeckA.track?.id === merged.id
+            ? { ...prevDeckA, track: mergeTrackPreservingPeaks(prevDeckA.track, merged) }
+            : prevDeckA
+
+        const prevDeckB = state.telemetry.decks.B
+        const nextDeckB =
+          prevDeckB.track?.id === merged.id
+            ? { ...prevDeckB, track: mergeTrackPreservingPeaks(prevDeckB.track, merged) }
+            : prevDeckB
+
+        const decksChanged = nextDeckA !== prevDeckA || nextDeckB !== prevDeckB
+
         return {
           libraryTracks: nextLibraryTracks,
-          activeTrack: nextActiveTrack
+          activeTrack: nextActiveTrack,
+          ...(decksChanged
+            ? {
+                telemetry: {
+                  ...state.telemetry,
+                  decks: {
+                    A: nextDeckA,
+                    B: nextDeckB
+                  }
+                }
+              }
+            : {})
         }
       })
+
       scheduler?.setCandidates(get().libraryTracks)
     },
 

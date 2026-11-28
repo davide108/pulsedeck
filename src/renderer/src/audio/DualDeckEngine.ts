@@ -1491,6 +1491,23 @@ export class DualDeckEngine {
     return this.decks[this.activeDeckId].track
   }
 
+  updateLoadedTrack(updated: TrackRecord): void {
+    if (!this.decks) return
+    for (const deckId of ['A', 'B'] as const) {
+      const deck = this.decks[deckId]
+      if (deck.track && deck.track.id === updated.id) {
+        const preservedPeaks =
+          updated.waveformPeaks !== null
+            ? updated.waveformPeaks
+            : deck.track.waveformPeaks
+        deck.track = {
+          ...updated,
+          waveformPeaks: preservedPeaks
+        }
+      }
+    }
+  }
+
   getFrequencyData(target?: Uint8Array): Uint8Array {
     if (!this.analyser) {
       return target ?? new Uint8Array(1024)
