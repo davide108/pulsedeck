@@ -1,21 +1,29 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none">
   <defs>
     <linearGradient id="pd-bg" x1="24" y1="24" x2="232" y2="232" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#141827" />
-      <stop offset="100%" stop-color="#090A0F" />
+      <stop offset="0%" stop-color="#191D33" />
+      <stop offset="100%" stop-color="#090A10" />
     </linearGradient>
-    <linearGradient id="pd-ring" x1="48" y1="48" x2="208" y2="208" gradientUnits="userSpaceOnUse">
+    <linearGradient id="pd-border" x1="24" y1="24" x2="232" y2="232" gradientUnits="userSpaceOnUse">
       <stop offset="0%" stop-color="#6366F1" />
       <stop offset="100%" stop-color="#38BDF8" />
     </linearGradient>
+    <linearGradient id="pd-sheen" x1="40" y1="20" x2="180" y2="160" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.18" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0" />
+    </linearGradient>
   </defs>
-  <rect x="12" y="12" width="232" height="232" rx="56" fill="url(#pd-bg)" stroke="url(#pd-ring)" stroke-width="4" stroke-opacity="0.6" />
-  <circle cx="96" cy="128" r="48" stroke="url(#pd-ring)" stroke-width="10" stroke-opacity="0.85" />
-  <circle cx="160" cy="128" r="48" stroke="#38BDF8" stroke-width="10" stroke-opacity="0.7" />
+  <rect x="0" y="0" width="256" height="256" fill="#090A0F" />
+  <rect x="28" y="28" width="200" height="200" rx="48" fill="url(#pd-bg)" stroke="url(#pd-border)" stroke-width="4" />
+  <rect x="30" y="30" width="196" height="196" rx="46" fill="url(#pd-sheen)" />
+  <circle cx="104" cy="128" r="46" stroke="#6366F1" stroke-width="5" stroke-opacity="0.9" />
+  <circle cx="104" cy="128" r="34" stroke="#6366F1" stroke-width="1.5" stroke-opacity="0.45" />
+  <circle cx="152" cy="128" r="46" stroke="#38BDF8" stroke-width="5" stroke-opacity="0.9" />
+  <circle cx="152" cy="128" r="34" stroke="#38BDF8" stroke-width="1.5" stroke-opacity="0.45" />
   <path
-    d="M52 128H78L94 94L114 162L134 86L154 152L170 118L182 128H204"
+    d="M44 128H82L92 108L102 146L114 116L128 86L142 156L154 106L164 140L174 128H212"
     stroke="#F8FAFC"
-    stroke-width="10"
+    stroke-width="6"
     stroke-linecap="round"
     stroke-linejoin="round"
   />

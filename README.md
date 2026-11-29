@@ -1,3 +1,5 @@
+![PulseDeck](docs/banner.jpg)
+
 # PulseDeck
 
 A sleek, dark-first desktop music player for **Windows**, **macOS**, and **Linux** with local library indexing, background DSP audio analysis, synced lyrics, a built-in metadata editor, automatic GitHub updates, and an optional Dual-Deck Auto-Mix DJ engine.
