@@ -7,6 +7,7 @@ import {
   DEFAULT_AUDIO_SETTINGS,
   DEFAULT_AUTO_DJ_CONFIG,
   DEFAULT_LIBRARY_SETTINGS,
+  DEFAULT_PARTY_SETTINGS,
   type AnalysisStatus,
   type AppSettings,
   type AppearanceSettings,
@@ -17,6 +18,7 @@ import {
   type LibraryFacets,
   type LibrarySettings,
   type LyricsSource,
+  type PartySettings,
   type PlayHistoryInput,
   type PlayHistoryRecord,
   type PlaylistRecord,
@@ -1397,6 +1399,66 @@ export function createRepositories(db: Database.Database) {
             : DEFAULT_LIBRARY_SETTINGS.autoFetchLyrics
       }
 
+      const rawParty = parsed.party
+      const mergedParty =
+        rawParty && typeof rawParty === 'object'
+          ? { ...DEFAULT_PARTY_SETTINGS, ...(rawParty as Partial<PartySettings>) }
+          : { ...DEFAULT_PARTY_SETTINGS }
+      const rawPin = typeof mergedParty.pin === 'string' ? mergedParty.pin.replace(/\D+/g, '') : ''
+      const party: PartySettings = {
+        port:
+          typeof mergedParty.port === 'number' && Number.isFinite(mergedParty.port)
+            ? Math.max(1024, Math.min(65535, Math.round(mergedParty.port)))
+            : DEFAULT_PARTY_SETTINGS.port,
+        requirePin:
+          typeof mergedParty.requirePin === 'boolean'
+            ? mergedParty.requirePin
+            : DEFAULT_PARTY_SETTINGS.requirePin,
+        pin: rawPin.length === 4 ? rawPin : DEFAULT_PARTY_SETTINGS.pin,
+        autoApprove:
+          typeof mergedParty.autoApprove === 'boolean'
+            ? mergedParty.autoApprove
+            : DEFAULT_PARTY_SETTINGS.autoApprove,
+        allowMissingDownloads:
+          typeof mergedParty.allowMissingDownloads === 'boolean'
+            ? mergedParty.allowMissingDownloads
+            : DEFAULT_PARTY_SETTINGS.allowMissingDownloads,
+        allowMissingBookmarks:
+          typeof mergedParty.allowMissingBookmarks === 'boolean'
+            ? mergedParty.allowMissingBookmarks
+            : DEFAULT_PARTY_SETTINGS.allowMissingBookmarks,
+        autoCleanDownloads:
+          typeof mergedParty.autoCleanDownloads === 'boolean'
+            ? mergedParty.autoCleanDownloads
+            : DEFAULT_PARTY_SETTINGS.autoCleanDownloads,
+        maxRequestsPerGuestPerMin:
+          typeof mergedParty.maxRequestsPerGuestPerMin === 'number' &&
+          Number.isFinite(mergedParty.maxRequestsPerGuestPerMin)
+            ? Math.max(1, Math.min(30, Math.round(mergedParty.maxRequestsPerGuestPerMin)))
+            : DEFAULT_PARTY_SETTINGS.maxRequestsPerGuestPerMin,
+        duplicateCooldownMinutes:
+          typeof mergedParty.duplicateCooldownMinutes === 'number' &&
+          Number.isFinite(mergedParty.duplicateCooldownMinutes)
+            ? Math.max(0, Math.min(180, Math.round(mergedParty.duplicateCooldownMinutes)))
+            : DEFAULT_PARTY_SETTINGS.duplicateCooldownMinutes,
+        hasSeenDependencyPrompt:
+          typeof mergedParty.hasSeenDependencyPrompt === 'boolean'
+            ? mergedParty.hasSeenDependencyPrompt
+            : DEFAULT_PARTY_SETTINGS.hasSeenDependencyPrompt,
+        spotdlPath:
+          typeof mergedParty.spotdlPath === 'string'
+            ? mergedParty.spotdlPath.trim().slice(0, 512)
+            : '',
+        ytDlpPath:
+          typeof mergedParty.ytDlpPath === 'string'
+            ? mergedParty.ytDlpPath.trim().slice(0, 512)
+            : '',
+        ffmpegPath:
+          typeof mergedParty.ffmpegPath === 'string'
+            ? mergedParty.ffmpegPath.trim().slice(0, 512)
+            : ''
+      }
+
       return {
         volume:
           typeof parsed.volume === 'number' && Number.isFinite(parsed.volume)
@@ -1411,6 +1473,7 @@ export function createRepositories(db: Database.Database) {
         audio,
         appearance,
         library,
+        party,
         sidebarCollapsed:
           typeof parsed.sidebarCollapsed === 'boolean'
             ? parsed.sidebarCollapsed

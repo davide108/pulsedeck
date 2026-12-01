@@ -241,6 +241,7 @@ interface PlayerState {
   removeFromQueue: (index: number) => void
   rerollQueue: () => void
   addTrackToAutoDjQueue: (track: TrackRecord) => void
+  reorderPartyQueueByVotes: (votesByTrackId: Record<number, number>) => void
   setDeckEq: (deckId: DeckId, band: keyof DeckEqState, gainDb: number) => void
   loadTrackToDeck: (
     deckId: DeckId,
@@ -1128,7 +1129,13 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
     },
 
     addTrackToAutoDjQueue: (track) => {
-      scheduler?.addTrackToQueue(track)
+      if (!scheduler) return
+      const hydratedTrack = hydrateTrackPeaks(track) ?? track
+      scheduler.addTrackToQueue(hydratedTrack)
+    },
+
+    reorderPartyQueueByVotes: (votesByTrackId) => {
+      scheduler?.reorderLockedByVotes(votesByTrackId)
     },
 
     setDeckEq: (deckId, band, gainDb) => {

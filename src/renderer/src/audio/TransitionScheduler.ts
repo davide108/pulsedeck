@@ -584,6 +584,50 @@ export class TransitionScheduler {
     this.emitQueue()
   }
 
+  reorderLockedByVotes(votesByTrackId: Record<number, number>): void {
+    if (this.disposed || this.queue.length <= 1) return
+
+    const lockedItems = this.queue.filter((item) => item.locked)
+    if (lockedItems.length === 0) return
+
+    const unlockedItems = this.queue.filter((item) => !item.locked)
+    const isFirstLockedPreloaded =
+      Boolean(this.queue[0]?.locked) && this.preloadedTrackId === this.queue[0].track.id
+    const pinSlotZero = this.transitionInFlight || isFirstLockedPreloaded
+
+    const compareByVotes = (a: AutoDjQueueItem, b: AutoDjQueueItem): number =>
+      (votesByTrackId[b.track.id] ?? 0) - (votesByTrackId[a.track.id] ?? 0)
+
+    let nextQueue: AutoDjQueueItem[]
+    if (pinSlotZero) {
+      const slotZero = this.queue[0]
+      if (slotZero.locked) {
+        const sortedTailLocked = lockedItems.slice(1).sort(compareByVotes)
+        nextQueue = [slotZero, ...sortedTailLocked, ...unlockedItems]
+      } else {
+        const sortedLocked = [...lockedItems].sort(compareByVotes)
+        const remainingUnlocked = unlockedItems.slice(1)
+        nextQueue = [slotZero, ...sortedLocked, ...remainingUnlocked]
+      }
+    } else {
+      const sortedLocked = [...lockedItems].sort(compareByVotes)
+      nextQueue = [...sortedLocked, ...unlockedItems]
+    }
+
+    const orderChanged =
+      nextQueue.length !== this.queue.length ||
+      nextQueue.some((item, idx) => item.track.id !== this.queue[idx]?.track.id)
+
+    if (!orderChanged) return
+
+    const slotZeroChanged = nextQueue[0]?.track.id !== this.queue[0]?.track.id
+    this.queue = nextQueue
+    if (slotZeroChanged && !isFirstLockedPreloaded) {
+      this.preloadedTrackId = null
+    }
+    this.emitQueue()
+  }
+
   syncManualActiveTrack(track: TrackRecord | null): void {
     if (this.disposed) return
     if (track?.id === this.activeTrack?.id) return
@@ -710,6 +754,8 @@ export class TransitionScheduler {
     let nextTrack: TrackRecord | null = null
     if (this.config.enabled) {
       nextTrack = this.pickNextFallbackTrack()
+    } else if (this.queue.length > 0 && this.queue[0].locked) {
+      nextTrack = this.queue[0].track
     } else {
       const resolved = resolveNormalNextTrack({
         orderedTracks: this.getActivePlaybackList(),
@@ -990,6 +1036,8 @@ export class TransitionScheduler {
     let nextTrack: TrackRecord | null = null
     if (this.config.enabled) {
       nextTrack = this.pickNextFallbackTrack(true)
+    } else if (this.queue.length > 0 && this.queue[0].locked) {
+      nextTrack = this.queue[0].track
     } else {
       const resolved = resolveNormalNextTrack({
         orderedTracks: this.getActivePlaybackList(),

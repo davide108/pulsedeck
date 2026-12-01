@@ -25,10 +25,12 @@ import {
   VolumeX
 } from 'lucide-react'
 import { useLibraryStore } from '@/store/useLibraryStore'
+import { usePartyStore } from '@/store/usePartyStore'
 import { usePlayerStore } from '@/store/usePlayerStore'
 import { getModKeyLabel } from '@/utils/format'
 import {
   ACCENT_PRESETS,
+  DEFAULT_PARTY_SETTINGS,
   type AutoDjScope,
   type MixStyle,
   type RepeatMode
@@ -181,6 +183,16 @@ export function SettingsView() {
   const resetAllSettings = usePlayerStore((s) => s.resetAllSettings)
   const pushToast = usePlayerStore((s) => s.pushToast)
 
+  const partySession = usePartyStore((s) => s.session)
+  const requestStartParty = usePartyStore((s) => s.requestStartParty)
+  const stopParty = usePartyStore((s) => s.stopParty)
+  const updatePartySettings = usePartyStore((s) => s.updatePartySettings)
+  const regeneratePartyPin = usePartyStore((s) => s.regeneratePin)
+  const openPartySetupModal = usePartyStore((s) => s.openSetupModal)
+  const cleanPartyDownloads = usePartyStore((s) => s.cleanDownloads)
+
+  const partySettings = partySession?.settings ?? DEFAULT_PARTY_SETTINGS
+
   const [confirmReset, setConfirmReset] = useState(false)
   const activeFolders = folders.filter((f) => f.isActive)
 
@@ -242,7 +254,7 @@ export function SettingsView() {
   const updateStatus = updateState?.status ?? 'idle'
   const isCheckingUpdate = updateStatus === 'checking'
   const isDownloadingUpdate = updateStatus === 'downloading'
-  const currentVersion = updateState?.currentVersion ?? '1.4.0'
+  const currentVersion = updateState?.currentVersion ?? '1.5.0'
 
   return (
     <div className="flex-1 overflow-y-auto px-6 py-6">
@@ -925,6 +937,156 @@ export function SettingsView() {
                   <FolderCog className="h-3.5 w-3.5" />
                   <span>Manage Folders</span>
                 </button>
+              </div>
+            }
+          />
+        </SettingsSection>
+
+        {/* 4.5 Party Mode */}
+        <SettingsSection
+          icon={<Radio className="h-4 w-4" />}
+          title="Party Mode (LAN Crowd DJ)"
+          subtitle="Let guests scan a QR code on Wi-Fi to see Now Playing, vote on Up Next, and request songs."
+        >
+          <SettingRow
+            title={partySession?.active ? 'Party Server Is Live' : 'Party Server'}
+            description={
+              partySession?.active && partySession.primaryUrl
+                ? `Listening at ${partySession.primaryUrl} · ${partySession.connectedGuests} guest(s) connected`
+                : 'Guests join in any mobile browser without installing an app.'
+            }
+            control={
+              <div className="flex items-center gap-2">
+                {partySession?.active ? (
+                  <button
+                    type="button"
+                    onClick={() => void stopParty()}
+                    className="h-8 rounded-xl border border-rose-500/40 bg-rose-500/15 px-3 text-xs font-semibold text-rose-200 hover:bg-rose-500/25 transition-colors"
+                  >
+                    Stop Party
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => void requestStartParty()}
+                    className="h-8 rounded-xl bg-accent px-3 text-xs font-semibold text-white shadow-glow hover:brightness-110 transition-all"
+                  >
+                    Start Party Mode
+                  </button>
+                )}
+              </div>
+            }
+          />
+
+          <SettingRow
+            title="Server Port"
+            description="Local HTTP port used for the guest web app (takes effect next start)."
+            control={
+              <input
+                type="number"
+                min={1024}
+                max={65535}
+                value={partySettings.port}
+                onChange={(e) => {
+                  const nextPort = Number(e.target.value)
+                  if (Number.isFinite(nextPort) && nextPort >= 1024 && nextPort <= 65535) {
+                    void updatePartySettings({ port: Math.round(nextPort) })
+                  }
+                }}
+                aria-label="Party server port"
+                className="h-8 w-24 rounded-xl border border-white/10 bg-black/35 px-2.5 font-mono text-xs text-white focus:border-accent/60 focus:outline-none"
+              />
+            }
+          />
+
+          <SettingRow
+            title="Require 4-Digit Party PIN"
+            description={
+              partySettings.requirePin
+                ? `Current PIN: ${partySession?.pin ?? partySettings.pin}`
+                : 'Open room — anyone on your Wi-Fi with the link can join.'
+            }
+            control={
+              <div className="flex items-center gap-2">
+                {partySettings.requirePin && (
+                  <button
+                    type="button"
+                    onClick={() => void regeneratePartyPin()}
+                    className="h-7 rounded-lg border border-white/10 bg-white/[0.05] px-2 font-mono text-[11px] font-semibold text-slate-200 hover:bg-white/10"
+                    title="Generate a new 4-digit PIN"
+                  >
+                    PIN: {partySession?.pin ?? partySettings.pin} ↻
+                  </button>
+                )}
+                <ToggleSwitch
+                  checked={partySettings.requirePin}
+                  onChange={(requirePin) => void updatePartySettings({ requirePin })}
+                  label="Require 4-digit party PIN"
+                />
+              </div>
+            }
+          />
+
+          <SettingRow
+            title="Auto-Approve Guest Requests"
+            description="Lock incoming requests directly into Up Next (and start downloads automatically)."
+            control={
+              <ToggleSwitch
+                checked={partySettings.autoApprove}
+                onChange={(autoApprove) => void updatePartySettings({ autoApprove })}
+                label="Auto-approve guest requests"
+              />
+            }
+          />
+
+          <SettingRow
+            title="Allow Missing-Song Downloads"
+            description="Use external spotdl / yt-dlp CLI tools on your machine when a guest picks an unowned track."
+            control={
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => openPartySetupModal(false)}
+                  className="h-7 rounded-lg border border-white/10 bg-white/[0.05] px-2.5 text-[11px] font-medium text-slate-200 hover:bg-white/10"
+                >
+                  Tools Setup
+                </button>
+                <ToggleSwitch
+                  checked={partySettings.allowMissingDownloads}
+                  onChange={(allowMissingDownloads) =>
+                    void updatePartySettings({ allowMissingDownloads })
+                  }
+                  label="Allow missing-song downloads"
+                />
+              </div>
+            }
+          />
+
+          <SettingRow
+            title="Auto-Clean Party Downloads on Stop"
+            description={
+              partySession?.downloadedFilesCount
+                ? `${partySession.downloadedFilesCount} temporary party file(s) currently stored.`
+                : 'Remove temporary downloaded songs from Party Downloads when Party Mode ends.'
+            }
+            control={
+              <div className="flex items-center gap-2">
+                {(partySession?.downloadedFilesCount ?? 0) > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => void cleanPartyDownloads()}
+                    className="h-7 rounded-lg border border-rose-500/35 bg-rose-500/10 px-2.5 text-[11px] font-medium text-rose-200 hover:bg-rose-500/20"
+                  >
+                    Clean Now
+                  </button>
+                )}
+                <ToggleSwitch
+                  checked={partySettings.autoCleanDownloads}
+                  onChange={(autoCleanDownloads) =>
+                    void updatePartySettings({ autoCleanDownloads })
+                  }
+                  label="Auto-clean party downloads"
+                />
               </div>
             }
           />

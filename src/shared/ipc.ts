@@ -4,6 +4,12 @@ import type {
   LibraryFacets,
   LyricsFetchOptions,
   MediaCommand,
+  PartyClearScope,
+  PartyModerationAction,
+  PartyPlaybackSnapshot,
+  PartySessionState,
+  PartySettings,
+  PartyToolStatus,
   PlayHistoryInput,
   PlayHistoryRecord,
   PlaylistRecord,
@@ -71,11 +77,23 @@ export const IPC_CHANNELS = {
   UPDATER_INSTALL: 'updater:install',
   UPDATER_OPEN_RELEASE_PAGE: 'updater:openReleasePage',
 
+  PARTY_GET_STATE: 'party:get-state',
+  PARTY_START: 'party:start',
+  PARTY_STOP: 'party:stop',
+  PARTY_UPDATE_SETTINGS: 'party:update-settings',
+  PARTY_REGENERATE_PIN: 'party:regenerate-pin',
+  PARTY_CHECK_TOOLS: 'party:check-tools',
+  PARTY_MODERATE_REQUEST: 'party:moderate-request',
+  PARTY_CLEAR_REQUESTS: 'party:clear-requests',
+  PARTY_CLEAN_DOWNLOADS: 'party:clean-downloads',
+  PARTY_SYNC_PLAYBACK: 'party:sync-playback',
+
   EVENT_SCAN_PROGRESS: 'library:scanProgress',
   EVENT_TRACKS_CHANGED: 'library:tracksChanged',
   EVENT_MEDIA_COMMAND: 'media:command',
   EVENT_WINDOW_STATE_CHANGED: 'window:stateChanged',
-  EVENT_UPDATE_STATE: 'updater:stateChanged'
+  EVENT_UPDATE_STATE: 'updater:stateChanged',
+  EVENT_PARTY_STATE: 'event:party-state'
 } as const
 
 export type IpcChannel = (typeof IPC_CHANNELS)[keyof typeof IPC_CHANNELS]
@@ -145,11 +163,24 @@ export interface IpcApi {
     quitAndInstall: () => Promise<void>
     openReleasePage: () => Promise<void>
   }
+  party: {
+    getState: () => Promise<PartySessionState>
+    start: () => Promise<PartySessionState>
+    stop: () => Promise<PartySessionState>
+    updateSettings: (patch: Partial<PartySettings>) => Promise<PartySessionState>
+    regeneratePin: () => Promise<PartySessionState>
+    checkTools: () => Promise<PartyToolStatus>
+    moderateRequest: (requestId: string, action: PartyModerationAction) => Promise<PartySessionState>
+    clearRequests: (scope: PartyClearScope) => Promise<PartySessionState>
+    cleanDownloads: () => Promise<PartySessionState>
+    syncPlayback: (snapshot: PartyPlaybackSnapshot) => void
+  }
   events: {
     onScanProgress: (callback: (event: ScanProgressEvent) => void) => () => void
     onTracksChanged: (callback: () => void) => () => void
     onMediaCommand: (callback: (command: MediaCommand) => void) => () => void
     onWindowStateChanged: (callback: (state: WindowStateEvent) => void) => () => void
     onUpdateState: (callback: (state: UpdateState) => void) => () => void
+    onPartyState: (callback: (state: PartySessionState) => void) => () => void
   }
 }

@@ -4,6 +4,11 @@ import type {
   AppSettings,
   LyricsFetchOptions,
   MediaCommand,
+  PartyClearScope,
+  PartyModerationAction,
+  PartyPlaybackSnapshot,
+  PartySessionState,
+  PartySettings,
   PlayHistoryInput,
   SaveLyricsInput,
   ScanProgressEvent,
@@ -103,6 +108,24 @@ const api: IpcApi = {
     openReleasePage: () => ipcRenderer.invoke(IPC_CHANNELS.UPDATER_OPEN_RELEASE_PAGE)
   },
 
+  party: {
+    getState: () => ipcRenderer.invoke(IPC_CHANNELS.PARTY_GET_STATE),
+    start: () => ipcRenderer.invoke(IPC_CHANNELS.PARTY_START),
+    stop: () => ipcRenderer.invoke(IPC_CHANNELS.PARTY_STOP),
+    updateSettings: (patch: Partial<PartySettings>) =>
+      ipcRenderer.invoke(IPC_CHANNELS.PARTY_UPDATE_SETTINGS, patch),
+    regeneratePin: () => ipcRenderer.invoke(IPC_CHANNELS.PARTY_REGENERATE_PIN),
+    checkTools: () => ipcRenderer.invoke(IPC_CHANNELS.PARTY_CHECK_TOOLS),
+    moderateRequest: (requestId: string, action: PartyModerationAction) =>
+      ipcRenderer.invoke(IPC_CHANNELS.PARTY_MODERATE_REQUEST, requestId, action),
+    clearRequests: (scope: PartyClearScope) =>
+      ipcRenderer.invoke(IPC_CHANNELS.PARTY_CLEAR_REQUESTS, scope),
+    cleanDownloads: () => ipcRenderer.invoke(IPC_CHANNELS.PARTY_CLEAN_DOWNLOADS),
+    syncPlayback: (snapshot: PartyPlaybackSnapshot) => {
+      ipcRenderer.send(IPC_CHANNELS.PARTY_SYNC_PLAYBACK, snapshot)
+    }
+  },
+
   events: {
     onScanProgress: (callback: (event: ScanProgressEvent) => void) => {
       const listener = (_event: IpcRendererEvent, payload: ScanProgressEvent): void => {
@@ -151,6 +174,16 @@ const api: IpcApi = {
       ipcRenderer.on(IPC_CHANNELS.EVENT_UPDATE_STATE, listener)
       return () => {
         ipcRenderer.removeListener(IPC_CHANNELS.EVENT_UPDATE_STATE, listener)
+      }
+    },
+
+    onPartyState: (callback: (state: PartySessionState) => void) => {
+      const listener = (_event: IpcRendererEvent, state: PartySessionState): void => {
+        callback(state)
+      }
+      ipcRenderer.on(IPC_CHANNELS.EVENT_PARTY_STATE, listener)
+      return () => {
+        ipcRenderer.removeListener(IPC_CHANNELS.EVENT_PARTY_STATE, listener)
       }
     }
   }

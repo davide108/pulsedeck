@@ -12,6 +12,7 @@ import {
   Radio,
   RefreshCw,
   Search,
+  Sparkles,
   Trash2,
   Unlock,
   Wand2,
@@ -19,19 +20,23 @@ import {
 } from 'lucide-react'
 import { ArtworkCover } from '@/components/common/ArtworkCover'
 import { KeyBadge } from '@/components/common/KeyBadge'
+import { PartyModePanel } from '@/components/party/PartyModePanel'
 import { useLibraryStore } from '@/store/useLibraryStore'
+import { usePartyStore } from '@/store/usePartyStore'
 import { usePlayerStore } from '@/store/usePlayerStore'
 import type { AutoDjScope, DeckId, TrackRecord } from '@shared/types'
 import { setTrackDragData } from '@/utils/deckDrag'
 import { formatBpm, formatDuration } from '@/utils/format'
 
-type PanelTab = 'queue' | 'library'
+export type DjPanelTab = 'queue' | 'library' | 'party'
 type LibrarySortKey = 'title' | 'bpm' | 'key' | 'energy' | 'added_at'
 
 interface AutoDjQueuePanelProps {
   compact?: boolean
   showDeckControls?: boolean
   className?: string
+  activeTab?: DjPanelTab
+  onTabChange?: (tab: DjPanelTab) => void
 }
 
 const SORT_OPTIONS: Array<{ id: LibrarySortKey; label: string; defaultDir: 'asc' | 'desc' }> = [
@@ -74,15 +79,31 @@ function matchesSearchTokens(track: TrackRecord, tokens: string[]): boolean {
 export function AutoDjQueuePanel({
   compact = false,
   showDeckControls = false,
-  className = ''
+  className = '',
+  activeTab: controlledTab,
+  onTabChange
 }: AutoDjQueuePanelProps) {
-  const [activeTab, setActiveTab] = useState<PanelTab>('queue')
+  const [internalTab, setInternalTab] = useState<DjPanelTab>('queue')
+  const activeTab = controlledTab ?? internalTab
+  const setActiveTab = (tab: DjPanelTab) => {
+    setInternalTab(tab)
+    onTabChange?.(tab)
+  }
   const [searchQuery, setSearchQuery] = useState('')
   const [sortBy, setSortBy] = useState<LibrarySortKey>('title')
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc')
   const [recentlyQueuedId, setRecentlyQueuedId] = useState<number | null>(null)
   const queueFeedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const libraryScrollRef = useRef<HTMLDivElement>(null)
+
+  const partySession = usePartyStore((s) => s.session)
+  const partyActive = partySession?.active ?? false
+  const partyPendingCount = useMemo(
+    () => (partySession?.requests ?? []).filter((r) => r.status === 'pending').length,
+    [partySession]
+  )
+  const votesByTrackId = partySession?.votesByTrackId ?? {}
+  const requesterByTrackId = partySession?.requesterByTrackId ?? {}
 
   useEffect(() => {
     return () => {
@@ -233,18 +254,18 @@ export function AutoDjQueuePanel({
     <div className={`flex h-full flex-col overflow-hidden ${className}`}>
       {/* Header + 2-Tab Switcher */}
       <div className="border-b border-white/[0.07] px-3.5 pt-3 pb-3">
-        {/* Top Tab Switcher: Up Next | Library */}
+        {/* Top Tab Switcher: Up Next | Library | Party */}
         <div
           role="tablist"
           aria-label="DJ browser tabs"
-          className="grid grid-cols-2 gap-1 rounded-xl border border-white/10 bg-black/30 p-1"
+          className="grid grid-cols-3 gap-1 rounded-xl border border-white/10 bg-black/30 p-1"
         >
           <button
             type="button"
             role="tab"
             aria-selected={activeTab === 'queue'}
             onClick={() => setActiveTab('queue')}
-            className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-all ${
+            className={`inline-flex items-center justify-center gap-1 rounded-lg px-2 py-1.5 text-xs font-semibold transition-all ${
               activeTab === 'queue'
                 ? 'bg-accent text-white shadow-glow'
                 : 'text-slate-400 hover:bg-white/[0.05] hover:text-slate-200'
@@ -274,7 +295,7 @@ export function AutoDjQueuePanel({
             role="tab"
             aria-selected={activeTab === 'library'}
             onClick={() => setActiveTab('library')}
-            className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-all ${
+            className={`inline-flex items-center justify-center gap-1 rounded-lg px-2 py-1.5 text-xs font-semibold transition-all ${
               activeTab === 'library'
                 ? 'bg-accent text-white shadow-glow'
                 : 'text-slate-400 hover:bg-white/[0.05] hover:text-slate-200'
@@ -291,6 +312,39 @@ export function AutoDjQueuePanel({
             >
               {allTracks.length}
             </span>
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'party'}
+            onClick={() => setActiveTab('party')}
+            className={`inline-flex items-center justify-center gap-1 rounded-lg px-2 py-1.5 text-xs font-semibold transition-all ${
+              activeTab === 'party'
+                ? 'bg-accent text-white shadow-glow'
+                : 'text-slate-400 hover:bg-white/[0.05] hover:text-slate-200'
+            }`}
+          >
+            <span className="relative flex items-center">
+              <Sparkles className="h-3.5 w-3.5 shrink-0" />
+              {partyActive && (
+                <span className="absolute -top-0.5 -right-0.5 h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+              )}
+            </span>
+            <span>Party</span>
+            {(partyPendingCount > 0 || partyActive) && (
+              <span
+                className={`rounded-full px-1.5 py-0.5 font-mono text-[10px] tabular-nums ${
+                  partyPendingCount > 0
+                    ? 'bg-amber-400/25 text-amber-200'
+                    : activeTab === 'party'
+                      ? 'bg-white/20 text-white'
+                      : 'bg-emerald-500/20 text-emerald-300'
+                }`}
+              >
+                {partyPendingCount > 0 ? partyPendingCount : partySession?.connectedGuests ?? 0}
+              </span>
+            )}
           </button>
         </div>
 
@@ -435,7 +489,7 @@ export function AutoDjQueuePanel({
               </div>
             )}
           </div>
-        ) : (
+        ) : activeTab === 'library' ? (
           /* Library Search & Sort Controls */
           <div className="mt-3 space-y-2">
             <div className="relative">
@@ -499,11 +553,13 @@ export function AutoDjQueuePanel({
               </div>
             </div>
           </div>
-        )}
+        ) : null}
       </div>
 
       {/* Tab Body */}
-      {activeTab === 'queue' ? (
+      {activeTab === 'party' ? (
+        <PartyModePanel />
+      ) : activeTab === 'queue' ? (
         <div className="flex-1 overflow-y-auto p-3 space-y-2">
           {autoDjQueue.length === 0 ? (
             <div className="flex h-full flex-col items-center justify-center rounded-2xl border border-dashed border-white/10 p-6 text-center">
@@ -577,7 +633,7 @@ export function AutoDjQueuePanel({
                         {track.artist} · {formatDuration(track.duration)}
                       </p>
 
-                      {/* Match Pills */}
+                      {/* Match Pills + Party Requester/Votes */}
                       <div className="mt-1 flex flex-wrap items-center gap-1">
                         <span className="rounded bg-white/[0.07] px-1.5 py-0.5 font-mono text-[10px] text-slate-200">
                           {formatBpm(track.bpm)} BPM
@@ -597,6 +653,16 @@ export function AutoDjQueuePanel({
                             : item.matchReason}{' '}
                           · {matchPct}%
                         </span>
+                        {partyActive && requesterByTrackId[track.id] && (
+                          <span className="max-w-[110px] truncate rounded border border-indigo-400/30 bg-indigo-500/15 px-1.5 py-0.5 text-[10px] font-medium text-indigo-200">
+                            @{requesterByTrackId[track.id]}
+                          </span>
+                        )}
+                        {partyActive && (votesByTrackId[track.id] ?? 0) > 0 && (
+                          <span className="rounded border border-emerald-400/35 bg-emerald-500/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-emerald-300">
+                            ▲ {votesByTrackId[track.id]}
+                          </span>
+                        )}
                       </div>
                     </div>
 

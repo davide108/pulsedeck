@@ -21,6 +21,7 @@ import { createDatabase } from './db/database'
 import { createRepositories, type Repositories } from './db/repositories'
 import { registerIpcHandlers, type WindowController } from './ipcHandlers'
 import { createLyricsService } from './lyrics/lyricsService'
+import { PartyService } from './party/partyService'
 import { registerMediaProtocol, registerMediaScheme } from './protocol'
 import { createArtworkCache } from './scanner/artworkCache'
 import { createFolderScanner, type FolderScanner } from './scanner/folderScanner'
@@ -394,6 +395,17 @@ if (gotSingleInstanceLock) {
       onTracksChanged: emitTracksChanged
     })
 
+    const partyService = new PartyService({
+      userDataDir,
+      repos,
+      scanner,
+      artworkCache,
+      onStateChanged: (partyState) => {
+        sendToRenderer(IPC_CHANNELS.EVENT_PARTY_STATE, partyState)
+      },
+      onTracksChanged: emitTracksChanged
+    })
+
     const windowController: WindowController = {
       minimize: () => {
         mainWindow?.minimize()
@@ -487,6 +499,7 @@ if (gotSingleInstanceLock) {
       artworkCache,
       lyricsService,
       updateService,
+      partyService,
       getMainWindow: () => mainWindow,
       windowController,
       emitTracksChanged,
@@ -531,6 +544,7 @@ if (gotSingleInstanceLock) {
         clearTimeout(tracksChangedTimer)
         tracksChangedTimer = null
       }
+      await partyService.shutdown()
       await watcher.closeAll()
       try {
         db.close()

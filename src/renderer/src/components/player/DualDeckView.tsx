@@ -14,6 +14,7 @@ import {
   RotateCcw,
   Shuffle,
   Sliders,
+  Sparkles,
   Volume2
 } from 'lucide-react'
 import { getCamelotCompatibility } from '@shared/camelot'
@@ -23,6 +24,7 @@ import { EnergyMeter } from '@/components/common/EnergyMeter'
 import { KeyBadge } from '@/components/common/KeyBadge'
 import { WaveformScrubber } from '@/components/player/WaveformScrubber'
 import { useLibraryStore } from '@/store/useLibraryStore'
+import { usePartyStore } from '@/store/usePartyStore'
 import { usePlayerStore } from '@/store/usePlayerStore'
 import { getDraggedTrackId, hasTrackDragData } from '@/utils/deckDrag'
 import { formatBpm, formatDuration, formatPitchShift } from '@/utils/format'
@@ -900,13 +902,17 @@ function DeckCard({
   )
 }
 
-export function DualDeckView() {
+export function DualDeckView({ onOpenPartyTab }: { onOpenPartyTab?: () => void }) {
   const telemetry = usePlayerStore((s) => s.telemetry)
   const autoDjConfig = usePlayerStore((s) => s.autoDjConfig)
   const autoDjQueue = usePlayerStore((s) => s.autoDjQueue)
   const showWaveformCues = usePlayerStore((s) => s.appearanceSettings.showWaveformCues)
   const updateAutoDjConfig = usePlayerStore((s) => s.updateAutoDjConfig)
   const triggerManualCrossfade = usePlayerStore((s) => s.triggerManualCrossfade)
+  const partySession = usePartyStore((s) => s.session)
+  const partyActive = partySession?.active ?? false
+  const partyGuests = partySession?.connectedGuests ?? 0
+  const partyPending = (partySession?.requests ?? []).filter((r) => r.status === 'pending').length
 
   const loadTrackToDeck = usePlayerStore((s) => s.loadTrackToDeck)
   const unloadDeck = usePlayerStore((s) => s.unloadDeck)
@@ -1070,6 +1076,33 @@ export function DualDeckView() {
               <Shuffle className="h-3 w-3 shrink-0" />
               <span>Mix Now</span>
             </button>
+
+            {onOpenPartyTab && (
+              <button
+                type="button"
+                onClick={onOpenPartyTab}
+                title={partyActive ? 'Open Party Mode queue & requests' : 'Open Party Mode panel'}
+                className={`inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-lg border px-2.5 text-[11px] font-semibold transition-all ${
+                  partyActive
+                    ? 'border-emerald-400/45 bg-emerald-500/20 text-emerald-200 hover:bg-emerald-500/30'
+                    : 'border-white/10 bg-white/[0.05] text-slate-300 hover:border-accent/40 hover:text-white'
+                }`}
+              >
+                {partyActive ? (
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                ) : (
+                  <Sparkles className="h-3 w-3 shrink-0 text-accentGlow" />
+                )}
+                <span>
+                  {partyActive ? `Party · ${partyGuests}` : 'Party Mode'}
+                </span>
+                {partyPending > 0 && (
+                  <span className="rounded-full bg-amber-400/25 px-1.5 py-px font-mono text-[10px] text-amber-200">
+                    {partyPending}
+                  </span>
+                )}
+              </button>
+            )}
           </div>
         </div>
       </div>

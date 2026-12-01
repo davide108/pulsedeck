@@ -18,6 +18,7 @@ import {
   Users
 } from 'lucide-react'
 import { useLibraryStore } from '@/store/useLibraryStore'
+import { usePartyStore } from '@/store/usePartyStore'
 import { usePlayerStore } from '@/store/usePlayerStore'
 import { getModKeyLabel } from '@/utils/format'
 
@@ -39,6 +40,10 @@ export function Sidebar() {
   const autoDjEnabled = usePlayerStore((s) => s.autoDjConfig.enabled)
   const autoDjQueueCount = usePlayerStore((s) => s.autoDjQueue.length)
   const transitionActive = usePlayerStore((s) => s.telemetry.transition.active)
+  const partyActive = usePartyStore((s) => s.session?.active ?? false)
+  const partyPendingCount = usePartyStore(
+    (s) => (s.session?.requests ?? []).filter((r) => r.status === 'pending').length
+  )
 
   const [creatingPlaylist, setCreatingPlaylist] = useState(false)
   const [newPlaylistName, setNewPlaylistName] = useState('')
@@ -232,21 +237,36 @@ export function Sidebar() {
                 transitionActive || autoDjEnabled ? 'text-accentGlow' : ''
               }`}
             />
-            {sidebarCollapsed && (transitionActive || autoDjEnabled) && (
+            {sidebarCollapsed && (partyActive || transitionActive || autoDjEnabled) && (
               <span className="absolute -top-0.5 -right-0.5 flex h-2 w-2">
                 <span
-                  className={`absolute inline-flex h-full w-full rounded-full bg-accentGlow opacity-75 ${
+                  className={`absolute inline-flex h-full w-full rounded-full opacity-75 ${
+                    partyActive ? 'bg-emerald-400 animate-ping' : 'bg-accentGlow'
+                  } ${
                     transitionActive ? 'animate-ping' : 'animate-pulse'
                   }`}
                 />
-                <span className="relative inline-flex h-2 w-2 rounded-full bg-accentGlow shadow-glow" />
+                <span
+                  className={`relative inline-flex h-2 w-2 rounded-full shadow-glow ${
+                    partyActive ? 'bg-emerald-400' : 'bg-accentGlow'
+                  }`}
+                />
               </span>
             )}
           </span>
           {!sidebarCollapsed && (
             <>
               <span className="flex-1 truncate text-left">DJ Booth</span>
-              {(transitionActive || autoDjEnabled) && (
+              {partyActive && (
+                <span
+                  className="inline-flex items-center gap-1 rounded-full border border-emerald-400/40 bg-emerald-500/20 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-emerald-300"
+                  title="Party Mode is live"
+                >
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                  Party{partyPendingCount > 0 ? ` · ${partyPendingCount}` : ''}
+                </span>
+              )}
+              {!partyActive && (transitionActive || autoDjEnabled) && (
                 <span
                   className="relative flex h-2 w-2 shrink-0"
                   title={transitionActive ? 'Live transition active' : 'Auto-Mix enabled'}

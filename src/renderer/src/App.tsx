@@ -1,5 +1,6 @@
-import { Suspense, lazy, useEffect } from 'react'
+import { Suspense, lazy, useEffect, useState } from 'react'
 import { AlertCircle, Info, X } from 'lucide-react'
+import type { DjPanelTab } from '@/components/player/AutoDjQueuePanel'
 import { Sidebar } from '@/components/layout/Sidebar'
 import { TitleBar } from '@/components/layout/TitleBar'
 import { FilterBar } from '@/components/library/FilterBar'
@@ -8,6 +9,7 @@ import { PlayerBar } from '@/components/player/PlayerBar'
 import { useDynamicTheme } from '@/hooks/useDynamicTheme'
 import { useMediaKeys } from '@/hooks/useMediaKeys'
 import { useLibraryStore } from '@/store/useLibraryStore'
+import { usePartyStore } from '@/store/usePartyStore'
 import { usePlayerStore } from '@/store/usePlayerStore'
 
 const MiniPlayer = lazy(() =>
@@ -40,6 +42,12 @@ const NowPlayingOverlay = lazy(() =>
 const SettingsView = lazy(() =>
   import('@/components/settings/SettingsView').then((m) => ({ default: m.SettingsView }))
 )
+const PartySetupModal = lazy(() =>
+  import('@/components/party/PartySetupModal').then((m) => ({ default: m.PartySetupModal }))
+)
+const EnlargedQrModal = lazy(() =>
+  import('@/components/party/PartyModePanel').then((m) => ({ default: m.EnlargedQrModal }))
+)
 
 export function App() {
   const activeView = useLibraryStore((s) => s.activeView)
@@ -57,6 +65,12 @@ export function App() {
   const dismissToast = usePlayerStore((s) => s.dismissToast)
   const initPlayer = usePlayerStore((s) => s.init)
   const syncLibraryTracks = usePlayerStore((s) => s.syncLibraryTracks)
+  const initParty = usePartyStore((s) => s.init)
+  const setupModalOpen = usePartyStore((s) => s.setupModalOpen)
+  const enlargedQrOpen = usePartyStore((s) => s.enlargedQrOpen)
+  const partyError = usePartyStore((s) => s.errorMessage)
+  const clearPartyError = usePartyStore((s) => s.clearError)
+  const [djPanelTab, setDjPanelTab] = useState<DjPanelTab>('queue')
 
   useDynamicTheme()
   useMediaKeys()
@@ -64,6 +78,7 @@ export function App() {
   useEffect(() => {
     let cleanupLibrary: (() => void) | undefined
     let cleanupPlayer: (() => void) | undefined
+    const cleanupParty = initParty()
     let cancelled = false
 
     void initPlayer().then((fn) => {
@@ -78,10 +93,11 @@ export function App() {
 
     return () => {
       cancelled = true
+      cleanupParty()
       cleanupLibrary?.()
       cleanupPlayer?.()
     }
-  }, [initLibrary, initPlayer])
+  }, [initLibrary, initParty, initPlayer])
 
   useEffect(() => {
     if (!isInitialized) return
@@ -111,10 +127,14 @@ export function App() {
         return (
           <div className="flex h-full flex-col overflow-hidden lg:flex-row">
             <div className="min-w-0 flex-1 overflow-y-auto border-b border-white/[0.07] p-5 lg:border-r lg:border-b-0">
-              <DualDeckView />
+              <DualDeckView onOpenPartyTab={() => setDjPanelTab('party')} />
             </div>
             <div className="h-[45%] w-full shrink-0 overflow-hidden bg-surface/35 lg:h-full lg:w-[420px] xl:w-[440px]">
-              <AutoDjQueuePanel showDeckControls />
+              <AutoDjQueuePanel
+                showDeckControls
+                activeTab={djPanelTab}
+                onTabChange={setDjPanelTab}
+              />
             </div>
           </div>
         )
@@ -156,10 +176,36 @@ export function App() {
           <TrackInfoModal />
         </Suspense>
       )}
+      {setupModalOpen && (
+        <Suspense fallback={null}>
+          <PartySetupModal />
+        </Suspense>
+      )}
+      {enlargedQrOpen && (
+        <Suspense fallback={null}>
+          <EnlargedQrModal />
+        </Suspense>
+      )}
 
       {/* Non-blocking Toasts */}
-      {(toasts.length > 0 || libraryError) && (
+      {(toasts.length > 0 || libraryError || partyError) && (
         <div className="pointer-events-none fixed right-4 bottom-24 z-50 flex w-80 flex-col gap-2">
+          {partyError && (
+            <div className="pointer-events-auto flex items-start gap-2.5 rounded-xl glass-elevated border border-rose-500/40 p-3 text-xs shadow-2xl">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
+              <div className="min-w-0 flex-1">
+                <p className="font-semibold text-white">Party Mode Notice</p>
+                <p className="mt-0.5 text-slate-300">{partyError}</p>
+              </div>
+              <button
+                type="button"
+                onClick={clearPartyError}
+                className="text-slate-400 hover:text-white"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          )}
           {libraryError && (
             <div className="pointer-events-auto flex items-start gap-2.5 rounded-xl glass-elevated border border-rose-500/40 p-3 text-xs shadow-2xl">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />

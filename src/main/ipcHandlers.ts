@@ -5,6 +5,10 @@ import { IPC_CHANNELS } from '../shared/ipc'
 import type {
   AppSettings,
   LyricsFetchOptions,
+  PartyClearScope,
+  PartyModerationAction,
+  PartyPlaybackSnapshot,
+  PartySettings,
   PlayHistoryInput,
   SaveLyricsInput,
   TrackAnalysisPayload,
@@ -13,6 +17,7 @@ import type {
 } from '../shared/types'
 import type { Repositories } from './db/repositories'
 import type { LyricsService } from './lyrics/lyricsService'
+import type { PartyService } from './party/partyService'
 import type { ArtworkCache } from './scanner/artworkCache'
 import type { FolderScanner } from './scanner/folderScanner'
 import type { FolderWatcher } from './scanner/folderWatcher'
@@ -37,6 +42,7 @@ export interface IpcHandlerDeps {
   artworkCache: ArtworkCache
   lyricsService: LyricsService
   updateService: UpdateService
+  partyService: PartyService
   getMainWindow: () => BrowserWindow | null
   windowController: WindowController
   emitTracksChanged: () => void
@@ -54,6 +60,7 @@ export function registerIpcHandlers(deps: IpcHandlerDeps): void {
     artworkCache,
     lyricsService,
     updateService,
+    partyService,
     getMainWindow,
     windowController,
     emitTracksChanged,
@@ -353,4 +360,26 @@ export function registerIpcHandlers(deps: IpcHandlerDeps): void {
   ipcMain.handle(IPC_CHANNELS.UPDATER_DOWNLOAD, () => updateService.downloadUpdate())
   ipcMain.handle(IPC_CHANNELS.UPDATER_INSTALL, () => updateService.quitAndInstall())
   ipcMain.handle(IPC_CHANNELS.UPDATER_OPEN_RELEASE_PAGE, () => updateService.openReleasePage())
+
+  ipcMain.handle(IPC_CHANNELS.PARTY_GET_STATE, () => partyService.getState())
+  ipcMain.handle(IPC_CHANNELS.PARTY_START, () => partyService.start())
+  ipcMain.handle(IPC_CHANNELS.PARTY_STOP, () => partyService.stop())
+  ipcMain.handle(
+    IPC_CHANNELS.PARTY_UPDATE_SETTINGS,
+    (_event, patch: Partial<PartySettings>) => partyService.updateSettings(patch)
+  )
+  ipcMain.handle(IPC_CHANNELS.PARTY_REGENERATE_PIN, () => partyService.regeneratePin())
+  ipcMain.handle(IPC_CHANNELS.PARTY_CHECK_TOOLS, () => partyService.checkTools())
+  ipcMain.handle(
+    IPC_CHANNELS.PARTY_MODERATE_REQUEST,
+    (_event, requestId: string, action: PartyModerationAction) =>
+      partyService.moderateRequest(requestId, action)
+  )
+  ipcMain.handle(IPC_CHANNELS.PARTY_CLEAR_REQUESTS, (_event, scope: PartyClearScope) =>
+    partyService.clearRequests(scope)
+  )
+  ipcMain.handle(IPC_CHANNELS.PARTY_CLEAN_DOWNLOADS, () => partyService.cleanDownloads())
+  ipcMain.on(IPC_CHANNELS.PARTY_SYNC_PLAYBACK, (_event, snapshot: PartyPlaybackSnapshot) => {
+    partyService.syncPlayback(snapshot)
+  })
 }

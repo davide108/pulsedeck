@@ -366,6 +366,120 @@ export const ACCENT_PRESETS: AccentPreset[] = [
   }
 ]
 
+export interface PartySettings {
+  port: number
+  requirePin: boolean
+  pin: string
+  autoApprove: boolean
+  allowMissingDownloads: boolean
+  allowMissingBookmarks: boolean
+  autoCleanDownloads: boolean
+  maxRequestsPerGuestPerMin: number
+  duplicateCooldownMinutes: number
+  hasSeenDependencyPrompt: boolean
+  spotdlPath: string
+  ytDlpPath: string
+  ffmpegPath: string
+}
+
+export interface ToolBinaryInfo {
+  available: boolean
+  resolvedPath: string | null
+  version: string | null
+}
+
+export interface PartyToolStatus {
+  checkedAt: number
+  platform: NodeJS.Platform
+  spotdl: ToolBinaryInfo
+  ytDlp: ToolBinaryInfo
+  ffmpeg: ToolBinaryInfo
+}
+
+export type PartyRequestSource = 'local' | 'spotify-url' | 'youtube-url' | 'missing-search'
+
+export type PartyRequestStatus =
+  | 'pending'
+  | 'approved'
+  | 'downloading'
+  | 'queued'
+  | 'playing'
+  | 'played'
+  | 'dismissed'
+  | 'bookmarked'
+  | 'failed'
+
+export interface PartyGuestRequest {
+  id: string
+  guestId: string
+  guestName: string
+  source: PartyRequestSource
+  status: PartyRequestStatus
+  statusNote?: string | null
+  errorMessage?: string | null
+  createdAt: number
+  updatedAt: number
+  trackId: number | null
+  title: string
+  artist: string
+  album: string | null
+  durationSec: number | null
+  artworkUrl: string | null
+  externalUrl: string | null
+  voteGuestIds: string[]
+  voteCount: number
+  enqueuedInRenderer: boolean
+}
+
+export interface PartyQueueTrackSnapshot {
+  trackId: number
+  title: string
+  artist: string
+  album: string
+  duration: number
+  bpm: number | null
+  camelotKey: string | null
+  locked: boolean
+}
+
+export interface PartyNowPlayingSnapshot {
+  trackId: number
+  title: string
+  artist: string
+  album: string
+  duration: number
+  currentTime: number
+  isPlaying: boolean
+  bpm: number | null
+  camelotKey: string | null
+  updatedAtMs: number
+}
+
+export interface PartyPlaybackSnapshot {
+  nowPlaying: PartyNowPlayingSnapshot | null
+  upNext: PartyQueueTrackSnapshot[]
+}
+
+export type PartyModerationAction = 'approve' | 'dismiss' | 'retry' | 'mark-enqueued'
+
+export type PartyClearScope = 'resolved' | 'bookmarks' | 'all'
+
+export interface PartySessionState {
+  active: boolean
+  port: number | null
+  primaryUrl: string | null
+  allUrls: string[]
+  qrSvgDataUrl: string | null
+  pin: string
+  connectedGuests: number
+  settings: PartySettings
+  tools: PartyToolStatus | null
+  requests: PartyGuestRequest[]
+  votesByTrackId: Record<number, number>
+  requesterByTrackId: Record<number, string>
+  downloadedFilesCount: number
+}
+
 export interface AppSettings {
   volume: number
   muted: boolean
@@ -375,6 +489,7 @@ export interface AppSettings {
   audio: AudioSettings
   appearance: AppearanceSettings
   library: LibrarySettings
+  party: PartySettings
   sidebarCollapsed: boolean
   autoCheckUpdates: boolean
 }
@@ -442,6 +557,22 @@ export const DEFAULT_LIBRARY_SETTINGS: LibrarySettings = {
   autoFetchLyrics: true
 }
 
+export const DEFAULT_PARTY_SETTINGS: PartySettings = {
+  port: 4545,
+  requirePin: true,
+  pin: '4829',
+  autoApprove: false,
+  allowMissingDownloads: true,
+  allowMissingBookmarks: true,
+  autoCleanDownloads: true,
+  maxRequestsPerGuestPerMin: 5,
+  duplicateCooldownMinutes: 20,
+  hasSeenDependencyPrompt: false,
+  spotdlPath: '',
+  ytDlpPath: '',
+  ffmpegPath: ''
+}
+
 export const DEFAULT_APP_SETTINGS: AppSettings = {
   volume: 0.85,
   muted: false,
@@ -451,6 +582,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   audio: DEFAULT_AUDIO_SETTINGS,
   appearance: DEFAULT_APPEARANCE_SETTINGS,
   library: DEFAULT_LIBRARY_SETTINGS,
+  party: DEFAULT_PARTY_SETTINGS,
   sidebarCollapsed: false,
   autoCheckUpdates: true
 }
