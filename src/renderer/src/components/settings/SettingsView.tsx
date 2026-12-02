@@ -254,7 +254,7 @@ export function SettingsView() {
   const updateStatus = updateState?.status ?? 'idle'
   const isCheckingUpdate = updateStatus === 'checking'
   const isDownloadingUpdate = updateStatus === 'downloading'
-  const currentVersion = updateState?.currentVersion ?? '1.5.0'
+  const currentVersion = updateState?.currentVersion ?? '1.5.1'
 
   return (
     <div className="flex-1 overflow-y-auto px-6 py-6">
@@ -324,7 +324,7 @@ export function SettingsView() {
                 {updateStatus === 'error' && (
                   <span className="inline-flex items-center gap-1 rounded-full border border-rose-500/40 bg-rose-500/15 px-2 py-0.5 text-[10px] font-semibold text-rose-300">
                     <AlertCircle className="h-3 w-3" />
-                    Check failed
+                    Update failed
                   </span>
                 )}
               </div>
@@ -345,6 +345,9 @@ export function SettingsView() {
                   `PulseDeck v${updateState?.latestVersion ?? ''} has been downloaded. Restart now to finish installing.`}
                 {updateStatus === 'error' && (updateState?.error || 'Could not reach GitHub Releases.')}
               </p>
+              {updateStatus === 'downloaded' && updateState?.error && (
+                <p className="text-[11px] text-rose-300">{updateState.error}</p>
+              )}
             </div>
 
             <div className="flex flex-wrap items-center gap-2">

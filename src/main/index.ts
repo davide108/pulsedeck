@@ -360,6 +360,12 @@ if (gotSingleInstanceLock) {
     const updateService = createUpdateService({
       currentVersion: app.getVersion(),
       isPackaged: app.isPackaged,
+      beforeQuitAndInstall: () => {
+        app.releaseSingleInstanceLock()
+      },
+      onQuitAndInstallFailed: () => {
+        app.requestSingleInstanceLock()
+      },
       onStateChange: (state: UpdateState) => {
         sendToRenderer(IPC_CHANNELS.EVENT_UPDATE_STATE, state)
       },

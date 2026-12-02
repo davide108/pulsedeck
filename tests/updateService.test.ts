@@ -1,7 +1,12 @@
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import {
+  canAutoInstallLinuxPackage,
   compareSemver,
   createUpdateService,
+  detectLinuxPackageType,
   formatReleaseNotes,
   pickReleaseDownloadUrl,
   resolveAutoUpdaterFromModule
@@ -331,5 +336,245 @@ describe('createUpdateService (GitHub Releases API mode)', () => {
 
     await service.downloadUpdate()
     expect(openExternal).toHaveBeenCalledWith(result.releaseUrl)
+  })
+
+  it('detects Linux package-type markers and evaluates auto-install eligibility accurately', () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pulsedeck-pkgtype-'))
+    try {
+      expect(detectLinuxPackageType({ isAppImage: true, resourcesPath: tmpDir })).toBe('appimage')
+      expect(detectLinuxPackageType({ isAppImage: false, resourcesPath: tmpDir })).toBeNull()
+
+      fs.writeFileSync(path.join(tmpDir, 'package-type'), 'deb\n', 'utf8')
+      expect(detectLinuxPackageType({ isAppImage: false, resourcesPath: tmpDir })).toBe('deb')
+
+      fs.writeFileSync(path.join(tmpDir, 'package-type'), 'rpm\n', 'utf8')
+      expect(detectLinuxPackageType({ isAppImage: false, resourcesPath: tmpDir })).toBe('rpm')
+
+      fs.writeFileSync(path.join(tmpDir, 'package-type'), 'pacman\n', 'utf8')
+      expect(detectLinuxPackageType({ isAppImage: false, resourcesPath: tmpDir })).toBe('pacman')
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true })
+    }
+
+    expect(canAutoInstallLinuxPackage('appimage')).toBe(true)
+    expect(
+      canAutoInstallLinuxPackage('deb', {
+        isRoot: false,
+        hasCommand: (cmd) => cmd === 'dpkg' || cmd === 'pkexec'
+      })
+    ).toBe(true)
+    expect(
+      canAutoInstallLinuxPackage('deb', {
+        isRoot: true,
+        hasCommand: (cmd) => cmd === 'apt'
+      })
+    ).toBe(true)
+    // Missing GUI elevation tool on non-root session
+    expect(
+      canAutoInstallLinuxPackage('deb', {
+        isRoot: false,
+        hasCommand: (cmd) => cmd === 'dpkg'
+      })
+    ).toBe(false)
+    // Missing dpkg/apt (e.g. extracted .deb on Arch)
+    expect(
+      canAutoInstallLinuxPackage('deb', {
+        isRoot: false,
+        hasCommand: (cmd) => cmd === 'pkexec'
+      })
+    ).toBe(false)
+    expect(
+      canAutoInstallLinuxPackage('rpm', {
+        isRoot: false,
+        hasCommand: (cmd) => cmd === 'dnf' || cmd === 'pkexec'
+      })
+    ).toBe(true)
+    expect(
+      canAutoInstallLinuxPackage('pacman', {
+        isRoot: true,
+        hasCommand: () => true
+      })
+    ).toBe(false)
+  })
+
+  it('prefers the matching Linux package extension in pickReleaseDownloadUrl', () => {
+    const linuxAssets = [
+      {
+        name: 'PulseDeck-1.5.0-linux-x86_64.AppImage',
+        browser_download_url: 'https://example.com/x86_64.AppImage'
+      },
+      {
+        name: 'PulseDeck-1.5.0-linux-amd64.deb',
+        browser_download_url: 'https://example.com/amd64.deb'
+      },
+      {
+        name: 'PulseDeck-1.5.0-linux-x86_64.rpm',
+        browser_download_url: 'https://example.com/x86_64.rpm'
+      }
+    ]
+
+    expect(pickReleaseDownloadUrl(linuxAssets, 'linux', 'x64', 'https://fallback', 'deb')).toBe(
+      'https://example.com/amd64.deb'
+    )
+    expect(pickReleaseDownloadUrl(linuxAssets, 'linux', 'x64', 'https://fallback', 'rpm')).toBe(
+      'https://example.com/x86_64.rpm'
+    )
+    expect(pickReleaseDownloadUrl(linuxAssets, 'linux', 'x64', 'https://fallback', 'appimage')).toBe(
+      'https://example.com/x86_64.AppImage'
+    )
+  })
+
+  it('enables native auto-install for packaged Linux .deb/.rpm builds and disables surprise on-quit elevation', async () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pulsedeck-deb-'))
+    try {
+      fs.writeFileSync(path.join(tmpDir, 'package-type'), 'deb', 'utf8')
+      fs.writeFileSync(path.join(tmpDir, 'app-update.yml'), 'provider: github\n', 'utf8')
+
+      const listeners = new Map<string, (...args: unknown[]) => void>()
+      const checkForUpdates = vi.fn().mockImplementation(async () => {
+        listeners.get('update-available')?.({
+          version: '1.5.0',
+          releaseName: 'PulseDeck v1.5.0',
+          releaseDate: '2026-12-01T12:00:00Z'
+        })
+      })
+      const fakeUpdater = {
+        autoDownload: true,
+        autoRunAppAfterInstall: false,
+        autoInstallOnAppQuit: true,
+        allowPrerelease: true,
+        on: vi.fn((event: string, cb: (...args: unknown[]) => void) => {
+          listeners.set(event, cb)
+        }),
+        checkForUpdates
+      } as unknown as import('electron-updater').AppUpdater
+
+      const prevAppImage = process.env.APPIMAGE
+      delete process.env.APPIMAGE
+      try {
+        const service = createUpdateService({
+          currentVersion: '1.3.0',
+          isPackaged: true,
+          platform: 'linux',
+          arch: 'x64',
+          resourcesPath: tmpDir,
+          isRoot: false,
+          hasCommand: (cmd) => cmd === 'dpkg' || cmd === 'pkexec',
+          loadAutoUpdater: async () => fakeUpdater
+        })
+
+        expect(service.getState().canAutoInstall).toBe(true)
+        const result = await service.checkForUpdates()
+        expect(checkForUpdates).toHaveBeenCalledTimes(1)
+        expect(result.status).toBe('available')
+        expect(fakeUpdater.autoRunAppAfterInstall).toBe(true)
+        expect(fakeUpdater.autoInstallOnAppQuit).toBe(false)
+      } finally {
+        if (prevAppImage !== undefined) process.env.APPIMAGE = prevAppImage
+      }
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true })
+    }
+  })
+
+  it('falls back to matching .deb download URL (not .AppImage) when elevation tools are missing', async () => {
+    const mockFetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        tag_name: 'v1.5.0',
+        name: 'PulseDeck v1.5.0',
+        html_url: 'https://github.com/davide108/pulsedeck/releases/tag/v1.5.0',
+        assets: [
+          {
+            name: 'PulseDeck-1.5.0-linux-x86_64.AppImage',
+            browser_download_url: 'https://example.com/PulseDeck-1.5.0-linux-x86_64.AppImage'
+          },
+          {
+            name: 'PulseDeck-1.5.0-linux-amd64.deb',
+            browser_download_url: 'https://example.com/PulseDeck-1.5.0-linux-amd64.deb'
+          }
+        ]
+      })
+    })
+
+    const service = createUpdateService({
+      currentVersion: '1.3.0',
+      isPackaged: true,
+      platform: 'linux',
+      arch: 'x64',
+      linuxPackageType: 'deb',
+      isRoot: false,
+      hasCommand: () => false,
+      fetchFn: mockFetch as unknown as typeof fetch
+    })
+
+    expect(service.getState().canAutoInstall).toBe(false)
+    const result = await service.checkForUpdates()
+    expect(result.status).toBe('available')
+    expect(result.releaseUrl).toBe('https://example.com/PulseDeck-1.5.0-linux-amd64.deb')
+  })
+
+  it('releases single-instance lock before quitAndInstall and recovers cleanly if elevation is cancelled', async () => {
+    const listeners = new Map<string, (...args: unknown[]) => void>()
+    const callOrder: string[] = []
+    let failNextInstall = true
+
+    const fakeUpdater = {
+      autoDownload: true,
+      autoRunAppAfterInstall: false,
+      autoInstallOnAppQuit: true,
+      allowPrerelease: true,
+      on: vi.fn((event: string, cb: (...args: unknown[]) => void) => {
+        listeners.set(event, cb)
+      }),
+      downloadUpdate: vi.fn().mockImplementation(async () => {
+        listeners.get('update-downloaded')?.({
+          version: '1.5.0',
+          releaseName: 'PulseDeck v1.5.0'
+        })
+      }),
+      quitAndInstall: vi.fn(() => {
+        callOrder.push('quitAndInstall')
+        if (failNextInstall) {
+          listeners.get('error')?.(new Error('Command pkexec exited with code 126'))
+        }
+      })
+    } as unknown as import('electron-updater').AppUpdater
+
+    const beforeQuitAndInstall = vi.fn(() => {
+      callOrder.push('releaseLock')
+    })
+    const onQuitAndInstallFailed = vi.fn(() => {
+      callOrder.push('reacquireLock')
+    })
+
+    const service = createUpdateService({
+      currentVersion: '1.3.0',
+      isPackaged: true,
+      platform: 'linux',
+      arch: 'x64',
+      linuxPackageType: 'deb',
+      isRoot: false,
+      hasCommand: (cmd) => cmd === 'dpkg' || cmd === 'pkexec',
+      beforeQuitAndInstall,
+      onQuitAndInstallFailed,
+      loadAutoUpdater: async () => fakeUpdater
+    })
+
+    await service.downloadUpdate()
+    expect(service.getState().status).toBe('downloaded')
+
+    // First attempt: user cancels pkexec password prompt
+    await service.quitAndInstall()
+    expect(callOrder).toEqual(['releaseLock', 'quitAndInstall', 'reacquireLock'])
+    expect(service.getState().status).toBe('downloaded')
+    expect(service.getState().error).toContain('Administrator authentication was cancelled')
+
+    // Second attempt: succeeds and clears error without re-acquiring lock
+    callOrder.length = 0
+    failNextInstall = false
+    await service.quitAndInstall()
+    expect(callOrder).toEqual(['releaseLock', 'quitAndInstall'])
+    expect(service.getState().error).toBeNull()
   })
 })

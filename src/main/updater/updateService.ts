@@ -1,3 +1,5 @@
+import fs from 'node:fs'
+import path from 'node:path'
 import type { AppUpdater, ProgressInfo, UpdateInfo } from 'electron-updater'
 import type { UpdateState } from '../../shared/types'
 
@@ -6,6 +8,12 @@ export const GITHUB_REPO_NAME = 'pulsedeck'
 export const GITHUB_RELEASES_URL = `https://github.com/${GITHUB_REPO_OWNER}/${GITHUB_REPO_NAME}/releases/latest`
 const GITHUB_LATEST_API_URL = `https://api.github.com/repos/${GITHUB_REPO_OWNER}/${GITHUB_REPO_NAME}/releases/latest`
 const FETCH_TIMEOUT_MS = 10_000
+
+export type LinuxPackageType = 'appimage' | 'deb' | 'rpm' | 'pacman'
+
+const LINUX_ELEVATION_TOOLS = ['gksudo', 'kdesudo', 'pkexec', 'beesu'] as const
+const LINUX_DEB_PACKAGE_MANAGERS = ['dpkg', 'apt'] as const
+const LINUX_RPM_PACKAGE_MANAGERS = ['zypper', 'dnf', 'yum', 'rpm'] as const
 
 interface GitHubReleaseAsset {
   name?: string
@@ -85,13 +93,96 @@ export function formatReleaseNotes(raw: unknown): string | null {
 }
 
 /**
+ * Checks whether an executable exists on an absolute PATH directory without spawning a shell.
+ */
+export function hasExecutableInPath(command: string, envPath = process.env.PATH ?? ''): boolean {
+  if (!command || command.includes('/') || command.includes('\0')) return false
+  for (const dir of envPath.split(path.delimiter)) {
+    if (!dir || !path.isAbsolute(dir)) continue
+    const candidate = path.join(dir, command)
+    try {
+      const stat = fs.statSync(candidate)
+      if (!stat.isFile()) continue
+      fs.accessSync(candidate, fs.constants.X_OK)
+      return true
+    } catch {
+      // Continue searching PATH
+    }
+  }
+  return false
+}
+
+/**
+ * Detects the Linux packaging format matching electron-updater's own runtime detection:
+ * APPIMAGE env var for AppImage builds, or `resources/package-type` written by electron-builder.
+ */
+export function detectLinuxPackageType(options?: {
+  isAppImage?: boolean
+  resourcesPath?: string | null
+}): LinuxPackageType | null {
+  if (options?.isAppImage === true) return 'appimage'
+  if (options?.isAppImage === undefined && Boolean(process.env.APPIMAGE)) return 'appimage'
+
+  const resourcesPath =
+    options?.resourcesPath !== undefined ? options.resourcesPath : process.resourcesPath
+  if (!resourcesPath) return null
+
+  try {
+    const packageTypePath = path.join(resourcesPath, 'package-type')
+    if (!fs.existsSync(packageTypePath)) return null
+    const raw = fs.readFileSync(packageTypePath, 'utf8').trim().toLowerCase()
+    if (raw === 'deb' || raw === 'rpm' || raw === 'pacman') {
+      return raw
+    }
+  } catch {
+    // Ignore unreadable package-type marker
+  }
+
+  return null
+}
+
+/**
+ * Returns whether electron-updater can perform an in-app install for the detected Linux package type.
+ */
+export function canAutoInstallLinuxPackage(
+  packageType: LinuxPackageType | null,
+  deps: {
+    hasCommand?: (cmd: string) => boolean
+    isRoot?: boolean
+  } = {}
+): boolean {
+  if (packageType === 'appimage') return true
+  if (packageType !== 'deb' && packageType !== 'rpm') return false
+
+  const hasCommand = deps.hasCommand ?? ((cmd: string) => hasExecutableInPath(cmd))
+  const isRoot = deps.isRoot ?? (typeof process.getuid === 'function' && process.getuid() === 0)
+
+  const hasElevation = isRoot || LINUX_ELEVATION_TOOLS.some((tool) => hasCommand(tool))
+  if (!hasElevation) return false
+
+  if (packageType === 'deb') {
+    return LINUX_DEB_PACKAGE_MANAGERS.some((pm) => hasCommand(pm))
+  }
+  return LINUX_RPM_PACKAGE_MANAGERS.some((pm) => hasCommand(pm))
+}
+
+function formatUpdateInstallError(err: unknown): string {
+  const raw = err instanceof Error ? err.message : typeof err === 'string' ? err : ''
+  if (/pkexec.*exited with code (126|127)/i.test(raw)) {
+    return 'Administrator authentication was cancelled. Click Restart & Install to try again.'
+  }
+  return raw || 'Failed to install update.'
+}
+
+/**
  * Picks the best GitHub Release URL or matching platform asset URL for manual downloads.
  */
 export function pickReleaseDownloadUrl(
   assets: GitHubReleaseAsset[] | undefined,
   platform: NodeJS.Platform,
   arch: string,
-  fallbackUrl: string
+  fallbackUrl: string,
+  preferredLinuxPackageType?: LinuxPackageType | null
 ): string {
   if (!Array.isArray(assets) || assets.length === 0) return fallbackUrl
 
@@ -124,23 +215,25 @@ export function pickReleaseDownloadUrl(
       return archTokens.some((token) => lower.includes(token))
     }
 
-    const appImages = validAssets.filter((a) => a.name.toLowerCase().endsWith('.appimage'))
-    const matchingAppImage =
-      appImages.find((a) => matchesArch(a.name)) ??
-      (!isArm64 ? appImages.find((a) => !/arm64|aarch64/i.test(a.name)) : undefined)
-    if (matchingAppImage) return matchingAppImage.browser_download_url
+    const pickByExt = (ext: string): { name: string; browser_download_url: string } | undefined => {
+      const candidates = validAssets.filter((a) => a.name.toLowerCase().endsWith(ext))
+      return (
+        candidates.find((a) => matchesArch(a.name)) ??
+        (!isArm64 ? candidates.find((a) => !/arm64|aarch64/i.test(a.name)) : undefined)
+      )
+    }
 
-    const debs = validAssets.filter((a) => a.name.toLowerCase().endsWith('.deb'))
-    const matchingDeb =
-      debs.find((a) => matchesArch(a.name)) ??
-      (!isArm64 ? debs.find((a) => !/arm64|aarch64/i.test(a.name)) : undefined)
-    if (matchingDeb) return matchingDeb.browser_download_url
+    const extensionOrder =
+      preferredLinuxPackageType === 'deb'
+        ? ['.deb', '.appimage', '.rpm']
+        : preferredLinuxPackageType === 'rpm'
+          ? ['.rpm', '.appimage', '.deb']
+          : ['.appimage', '.deb', '.rpm']
 
-    const rpms = validAssets.filter((a) => a.name.toLowerCase().endsWith('.rpm'))
-    const matchingRpm =
-      rpms.find((a) => matchesArch(a.name)) ??
-      (!isArm64 ? rpms.find((a) => !/arm64|aarch64/i.test(a.name)) : undefined)
-    if (matchingRpm) return matchingRpm.browser_download_url
+    for (const ext of extensionOrder) {
+      const match = pickByExt(ext)
+      if (match) return match.browser_download_url
+    }
   }
 
   return fallbackUrl
@@ -170,6 +263,12 @@ export interface UpdateServiceOptions {
   arch?: string
   isPortable?: boolean
   isAppImage?: boolean
+  linuxPackageType?: LinuxPackageType | null
+  resourcesPath?: string | null
+  hasCommand?: (cmd: string) => boolean
+  isRoot?: boolean
+  beforeQuitAndInstall?: () => void
+  onQuitAndInstallFailed?: () => void
   onStateChange?: (state: UpdateState) => void
   openExternal?: (url: string) => Promise<void> | void
   fetchFn?: typeof fetch
@@ -188,15 +287,38 @@ export function createUpdateService(options: UpdateServiceOptions): UpdateServic
   const platform = options.platform ?? process.platform
   const arch = options.arch ?? process.arch
   const isPortable = options.isPortable ?? Boolean(process.env.PORTABLE_EXECUTABLE_FILE)
-  const isAppImage = options.isAppImage ?? Boolean(process.env.APPIMAGE)
+  const resourcesPath =
+    options.resourcesPath !== undefined ? options.resourcesPath : process.resourcesPath
+  const linuxPackageType: LinuxPackageType | null =
+    platform !== 'linux'
+      ? null
+      : options.linuxPackageType !== undefined
+        ? options.linuxPackageType
+        : options.isAppImage === false
+          ? null
+          : detectLinuxPackageType({
+              isAppImage: options.isAppImage,
+              resourcesPath
+            })
+  const hasLinuxUpdateConfig =
+    options.linuxPackageType !== undefined ||
+    linuxPackageType === 'appimage' ||
+    Boolean(resourcesPath && fs.existsSync(path.join(resourcesPath, 'app-update.yml')))
   const fetchFn = options.fetchFn ?? globalThis.fetch
   const openExternal = options.openExternal ?? (() => undefined)
 
-  // Full silent in-app install is supported on packaged Windows NSIS installs and Linux AppImage builds.
-  // Unsigned macOS apps cannot pass Squirrel.Mac signature verification, and .deb/.rpm/portable/dev builds
-  // don't have an auto-install target, so those check GitHub Releases and open the installer URL.
+  // In-app install is supported on packaged Windows NSIS installs and Linux AppImage/.deb/.rpm builds
+  // (when the matching package manager + elevation tool are available). Unsigned macOS apps cannot pass
+  // Squirrel.Mac signature verification, and portable/unpacked/dev builds fall back to GitHub Releases.
   const canAutoInstall =
-    options.isPackaged && ((platform === 'win32' && !isPortable) || (platform === 'linux' && isAppImage))
+    options.isPackaged &&
+    ((platform === 'win32' && !isPortable) ||
+      (platform === 'linux' &&
+        hasLinuxUpdateConfig &&
+        canAutoInstallLinuxPackage(linuxPackageType, {
+          hasCommand: options.hasCommand,
+          isRoot: options.isRoot
+        })))
 
   let state: UpdateState = {
     status: 'idle',
@@ -217,6 +339,8 @@ export function createUpdateService(options: UpdateServiceOptions): UpdateServic
 
   let updaterInstance: AppUpdater | null = null
   let updaterInitialized = false
+  let isInstallingUpdate = false
+  let installAttemptFailed = false
 
   function updateState(patch: Partial<UpdateState>): UpdateState {
     state = { ...state, ...patch }
@@ -237,8 +361,11 @@ export function createUpdateService(options: UpdateServiceOptions): UpdateServic
       })
 
     const updater = await loader()
+    const requiresElevatedInstall =
+      platform === 'linux' && (linuxPackageType === 'deb' || linuxPackageType === 'rpm')
     updater.autoDownload = false
-    updater.autoInstallOnAppQuit = true
+    updater.autoRunAppAfterInstall = true
+    updater.autoInstallOnAppQuit = !requiresElevatedInstall
     updater.allowPrerelease = false
 
     if (!updaterInitialized) {
@@ -312,6 +439,15 @@ export function createUpdateService(options: UpdateServiceOptions): UpdateServic
       })
 
       updater.on('error', (err: Error) => {
+        if (isInstallingUpdate) {
+          installAttemptFailed = true
+          updateState({
+            status: 'downloaded',
+            bytesPerSecond: 0,
+            error: formatUpdateInstallError(err)
+          })
+          return
+        }
         updateState({
           status: 'error',
           bytesPerSecond: 0,
@@ -355,7 +491,13 @@ export function createUpdateService(options: UpdateServiceOptions): UpdateServic
 
       const latestVersion = rawTag.replace(/^v/i, '')
       const releasePageUrl = payload.html_url || GITHUB_RELEASES_URL
-      const downloadUrl = pickReleaseDownloadUrl(payload.assets, platform, arch, releasePageUrl)
+      const downloadUrl = pickReleaseDownloadUrl(
+        payload.assets,
+        platform,
+        arch,
+        releasePageUrl,
+        linuxPackageType
+      )
       const isNewer = compareSemver(latestVersion, options.currentVersion) > 0
 
       if (isNewer) {
@@ -479,7 +621,27 @@ export function createUpdateService(options: UpdateServiceOptions): UpdateServic
         return
       }
       const updater = await ensureAutoUpdater()
-      updater.quitAndInstall(false, true)
+      if (state.error) {
+        updateState({ error: null })
+      }
+      isInstallingUpdate = true
+      installAttemptFailed = false
+      options.beforeQuitAndInstall?.()
+      try {
+        updater.quitAndInstall(false, true)
+      } catch (err) {
+        installAttemptFailed = true
+        updateState({
+          status: 'downloaded',
+          bytesPerSecond: 0,
+          error: formatUpdateInstallError(err)
+        })
+      } finally {
+        isInstallingUpdate = false
+        if (installAttemptFailed) {
+          options.onQuitAndInstallFailed?.()
+        }
+      }
     },
 
     async openReleasePage(): Promise<void> {
