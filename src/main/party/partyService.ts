@@ -437,11 +437,15 @@ export class PartyService {
     this.qrSvgDataUrl = null
 
     const currentSettings = this.getPartySettings()
-    if (currentSettings.autoCleanDownloads && this.downloadsOccurredThisSession) {
+    if (
+      currentSettings.autoCleanDownloads &&
+      (this.downloadsOccurredThisSession || (await this.downloader.getDownloadedFilesCount()) > 0)
+    ) {
       await this.cleanDownloads()
       return this.getState()
     }
 
+    this.downloadedFilesCount = await this.downloader.getDownloadedFilesCount()
     this.emitStateChanged()
     return this.getState()
   }
@@ -555,8 +559,8 @@ export class PartyService {
 
   async cleanDownloads(): Promise<PartySessionState> {
     await this.downloader.cleanDownloads()
-    this.downloadedFilesCount = 0
-    this.downloadsOccurredThisSession = false
+    this.downloadedFilesCount = await this.downloader.getDownloadedFilesCount()
+    this.downloadsOccurredThisSession = this.downloadedFilesCount > 0
     this.emitStateChanged()
     this.broadcastSseState()
     return this.getState()

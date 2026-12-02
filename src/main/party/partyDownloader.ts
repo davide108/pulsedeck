@@ -344,14 +344,21 @@ export class PartyDownloader {
   async cleanDownloads(): Promise<void> {
     this.abortAll()
 
-    await fs.promises.rm(this.stagingRootDir, { recursive: true, force: true }).catch(() => {})
-    await fs.promises.rm(this.downloadsDir, { recursive: true, force: true }).catch(() => {})
+    await fs.promises
+      .rm(this.stagingRootDir, { recursive: true, force: true, maxRetries: 4, retryDelay: 150 })
+      .catch(() => {})
+    await fs.promises
+      .rm(this.downloadsDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
+      .catch(() => {})
 
-    const targetNorm = normalizePathForCompare(this.downloadsDir)
-    const folders = this.repos.folders.list()
-    for (const folder of folders) {
-      if (normalizePathForCompare(folder.path) === targetNorm) {
-        this.repos.folders.remove(folder.id)
+    const remaining = await this.getDownloadedFilesCount()
+    if (remaining === 0) {
+      const targetNorm = normalizePathForCompare(this.downloadsDir)
+      const folders = this.repos.folders.list()
+      for (const folder of folders) {
+        if (normalizePathForCompare(folder.path) === targetNorm) {
+          this.repos.folders.remove(folder.id)
+        }
       }
     }
 

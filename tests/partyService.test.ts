@@ -101,7 +101,7 @@ describe('PartyService HTTP API & Session Lifecycle', () => {
     })
     activeServices.push(service)
 
-    return { service, repos, states, track1: repos.tracks.query({ search: 'One More Time' })[0] }
+    return { service, repos, states, userDataDir, track1: repos.tracks.query({ search: 'One More Time' })[0] }
   }
 
   it('serves CSP-protected guest HTML without innerHTML, gates with PIN, searches SQLite safely, handles approval & voting, and stops cleanly', async () => {
@@ -278,5 +278,20 @@ describe('PartyService HTTP API & Session Lifecycle', () => {
     const dupJson = (await dupReq.json()) as { mode: string; voteCount: number }
     expect(dupJson.mode).toBe('upvoted')
     expect(dupJson.voteCount).toBe(2)
+  })
+
+  it('auto-cleans leftover party-downloads files on stop even across restarts', async () => {
+    const { service, userDataDir } = setupService(true)
+    const downloadsDir = path.join(userDataDir, 'party-downloads')
+    fs.mkdirSync(downloadsDir, { recursive: true })
+    const leftoverFile = path.join(downloadsDir, 'leftover.m4a')
+    fs.writeFileSync(leftoverFile, Buffer.from('FAKE_AUDIO'))
+
+    const started = await service.start('127.0.0.1', 0)
+    expect(started.downloadedFilesCount).toBe(1)
+
+    const stopped = await service.stop()
+    expect(stopped.downloadedFilesCount).toBe(0)
+    expect(fs.existsSync(leftoverFile)).toBe(false)
   })
 })
