@@ -10,7 +10,10 @@ import type {
   PartyGuestRequest,
   PartyModerationAction,
   PartyPlaybackSnapshot,
+  PartyRecapTopArtist,
+  PartyRecapTopTrack,
   PartyRequestSource,
+  PartySessionRecap,
   PartySessionState,
   PartySettings,
   PartyToolStatus,
@@ -39,6 +42,14 @@ const RATE_LIMIT_WINDOW_MS = 60_000
 const VIRTUAL_ADAPTER_RE =
   /vethernet|hyper-v|wsl|docker|vbox|vmware|virtualbox|loopback|tailscale|zerotier|hamachi|tun|tap|utun|bridge/i
 const PREFERRED_ADAPTER_RE = /wi-fi|wifi|wlan|en0|eth0|ethernet/i
+
+const ACCEPTED_RECAP_STATUSES = new Set(['approved', 'queued', 'playing', 'played'])
+const IGNORED_RECAP_ARTISTS = new Set([
+  'unknown artist',
+  'external search',
+  'youtube',
+  'spotify'
+])
 
 const GUEST_CSP = [
   "default-src 'self'",
@@ -244,6 +255,11 @@ export class PartyService {
   private qrSvgDataUrl: string | null = null
   private downloadedFilesCount = 0
   private downloadsOccurredThisSession = false
+  private sessionId: string | null = null
+  private sessionStartedAt: number | null = null
+  private readonly sessionUniqueGuestIds = new Set<string>()
+  private sessionDownloadedCount = 0
+  private lastRecap: PartySessionRecap | null = null
 
   private server: http.Server | null = null
   private readonly sockets = new Set<Socket>()
@@ -303,7 +319,16 @@ export class PartyService {
       })),
       votesByTrackId,
       requesterByTrackId: { ...this.requesterByTrackId },
-      downloadedFilesCount: this.downloadedFilesCount
+      downloadedFilesCount: this.downloadedFilesCount,
+      lastRecap: this.lastRecap
+        ? {
+            ...this.lastRecap,
+            topArtist: this.lastRecap.topArtist ? { ...this.lastRecap.topArtist } : null,
+            mostUpvotedTrack: this.lastRecap.mostUpvotedTrack
+              ? { ...this.lastRecap.mostUpvotedTrack }
+              : null
+          }
+        : null
     }
   }
 
@@ -378,6 +403,17 @@ export class PartyService {
     this.primaryUrl = lan.primaryUrl
     this.allUrls = lan.allUrls
     this.qrSvgDataUrl = qrSvgDataUrl
+    this.sessionId = crypto.randomUUID()
+    this.sessionStartedAt = Date.now()
+    this.sessionUniqueGuestIds.clear()
+    this.sessionDownloadedCount = 0
+    this.downloadsOccurredThisSession = false
+    this.lastRecap = null
+    this.requests = []
+    this.trackVoters.clear()
+    for (const key of Object.keys(this.requesterByTrackId)) {
+      delete this.requesterByTrackId[Number(key)]
+    }
     this.downloadedFilesCount = await this.downloader.getDownloadedFilesCount()
 
     if (!this.tools) {
@@ -394,6 +430,8 @@ export class PartyService {
   }
 
   async stop(): Promise<PartySessionState> {
+    const wasActive = this.active
+
     if (this.heartbeatTimer) {
       clearInterval(this.heartbeatTimer)
       this.heartbeatTimer = null
@@ -426,7 +464,21 @@ export class PartyService {
     }
 
     this.downloader.abortAll()
+
+    if (wasActive) {
+      this.lastRecap = this.buildSessionRecap()
+    }
+
     this.guestsByToken.clear()
+    this.sessionUniqueGuestIds.clear()
+    this.sessionDownloadedCount = 0
+    this.sessionId = null
+    this.sessionStartedAt = null
+    this.requests = []
+    this.trackVoters.clear()
+    for (const key of Object.keys(this.requesterByTrackId)) {
+      delete this.requesterByTrackId[Number(key)]
+    }
     this.rateLimiter.clear()
     this.pinBlockedUntil.clear()
 
@@ -628,6 +680,141 @@ export class PartyService {
     return uniqueIds.size + anonymousCount
   }
 
+  private buildSessionRecap(): PartySessionRecap {
+    const endedAt = Date.now()
+    const startedAt = this.sessionStartedAt ?? endedAt
+    const durationSec = Math.max(0, Math.round((endedAt - startedAt) / 1000))
+    const sessionId = this.sessionId ?? crypto.randomUUID()
+    const totalGuests = Math.max(this.sessionUniqueGuestIds.size, this.guestsByToken.size)
+
+    const totalRequests = this.requests.length
+    const acceptedRequests = this.requests.filter((r) =>
+      ACCEPTED_RECAP_STATUSES.has(r.status)
+    ).length
+    const downloadedRequests = this.sessionDownloadedCount
+
+    let totalVotesCast = 0
+    for (const voters of this.trackVoters.values()) {
+      totalVotesCast += voters.size
+    }
+
+    const untrackedTrackVoters = new Map<number, Set<string>>()
+    for (const req of this.requests) {
+      if (req.trackId !== null) {
+        if (this.trackVoters.has(req.trackId)) {
+          continue
+        }
+        let voterSet = untrackedTrackVoters.get(req.trackId)
+        if (!voterSet) {
+          voterSet = new Set<string>()
+          untrackedTrackVoters.set(req.trackId, voterSet)
+        }
+        for (const guestId of req.voteGuestIds) {
+          voterSet.add(guestId)
+        }
+      } else {
+        const uniqueReqVotes = new Set(req.voteGuestIds).size
+        totalVotesCast += Math.max(uniqueReqVotes, req.voteCount)
+      }
+    }
+    for (const voters of untrackedTrackVoters.values()) {
+      totalVotesCast += voters.size
+    }
+
+    const artistCounts = new Map<string, PartyRecapTopArtist>()
+    for (const req of [...this.requests].reverse()) {
+      const trimmedArtist = req.artist.trim()
+      if (!trimmedArtist) continue
+      const key = trimmedArtist.toLowerCase()
+      const existing = artistCounts.get(key)
+      if (existing) {
+        existing.requestCount += 1
+      } else {
+        artistCounts.set(key, { artist: trimmedArtist, requestCount: 1 })
+      }
+    }
+
+    const realArtistEntries: PartyRecapTopArtist[] = []
+    const fallbackArtistEntries: PartyRecapTopArtist[] = []
+    for (const [key, entry] of artistCounts.entries()) {
+      if (IGNORED_RECAP_ARTISTS.has(key)) {
+        fallbackArtistEntries.push(entry)
+      } else {
+        realArtistEntries.push(entry)
+      }
+    }
+    const artistPool = realArtistEntries.length > 0 ? realArtistEntries : fallbackArtistEntries
+    let topArtist: PartyRecapTopArtist | null = null
+    for (const candidate of artistPool) {
+      if (!topArtist || candidate.requestCount > topArtist.requestCount) {
+        topArtist = { ...candidate }
+      }
+    }
+
+    const resolveTrackCandidate = (trackId: number, votes: number): PartyRecapTopTrack => {
+      const matchedReq = this.requests.find((r) => r.trackId === trackId)
+      const matchedPlayback =
+        this.playbackSnapshot.nowPlaying?.trackId === trackId
+          ? this.playbackSnapshot.nowPlaying
+          : this.playbackSnapshot.upNext.find((t) => t.trackId === trackId)
+      const dbTrack = this.repos.tracks.getById(trackId)
+
+      return {
+        trackId,
+        title: matchedReq?.title || matchedPlayback?.title || dbTrack?.title || 'Unknown Track',
+        artist: matchedReq?.artist || matchedPlayback?.artist || dbTrack?.artist || 'Unknown Artist',
+        votes,
+        requestedBy: this.requesterByTrackId[trackId] ?? matchedReq?.guestName ?? null
+      }
+    }
+
+    const trackCandidates: PartyRecapTopTrack[] = []
+    for (const [trackId, voters] of this.trackVoters.entries()) {
+      if (voters.size > 0) {
+        trackCandidates.push(resolveTrackCandidate(trackId, voters.size))
+      }
+    }
+    for (const [trackId, voters] of untrackedTrackVoters.entries()) {
+      if (voters.size > 0) {
+        trackCandidates.push(resolveTrackCandidate(trackId, voters.size))
+      }
+    }
+    for (const req of this.requests) {
+      if (req.trackId !== null) continue
+      const votes = Math.max(new Set(req.voteGuestIds).size, req.voteCount)
+      if (votes > 0) {
+        trackCandidates.push({
+          trackId: null,
+          title: req.title || 'Unknown Track',
+          artist: req.artist || 'Unknown Artist',
+          votes,
+          requestedBy: req.guestName || null
+        })
+      }
+    }
+
+    let mostUpvotedTrack: PartyRecapTopTrack | null = null
+    for (const candidate of trackCandidates) {
+      if (!mostUpvotedTrack || candidate.votes > mostUpvotedTrack.votes) {
+        mostUpvotedTrack = candidate
+      }
+    }
+
+    return {
+      sessionId,
+      startedAt,
+      endedAt,
+      durationSec,
+      totalGuests,
+      totalRequests,
+      acceptedRequests,
+      downloadedRequests,
+      totalVotesCast,
+      topArtist,
+      mostUpvotedTrack
+    }
+  }
+
   private emitStateChanged(): void {
     this.onStateChangedCallback(this.getState())
   }
@@ -677,7 +864,7 @@ export class PartyService {
       .enqueue({ ...req, voteGuestIds: [...req.voteGuestIds] })
       .then(async ({ track, toolUsed }) => {
         const target = this.requests.find((r) => r.id === req.id)
-        if (!target || target.status === 'dismissed') return
+        if (!this.active || !target || target.status === 'dismissed') return
 
         target.trackId = track.id
         target.title = track.title || target.title
@@ -691,6 +878,7 @@ export class PartyService {
         target.updatedAt = Date.now()
 
         this.downloadsOccurredThisSession = true
+        this.sessionDownloadedCount += 1
         this.downloadedFilesCount = await this.downloader.getDownloadedFilesCount()
         this.bindTrackAttribution(target)
         this.emitStateChanged()
@@ -908,6 +1096,9 @@ export class PartyService {
       res,
       guestId: guest?.guestId ?? null
     }
+    if (guest?.guestId) {
+      this.sessionUniqueGuestIds.add(guest.guestId)
+    }
     this.sseClients.add(client)
     this.emitStateChanged()
 
@@ -998,6 +1189,7 @@ export class PartyService {
     }
 
     if (existingSession) {
+      this.sessionUniqueGuestIds.add(existingSession.guestId)
       existingSession.nickname = nickname
       for (const r of this.requests) {
         if (r.guestId === existingSession.guestId) {
@@ -1025,6 +1217,7 @@ export class PartyService {
       createdAt: Date.now()
     }
     this.guestsByToken.set(session.token, session)
+    this.sessionUniqueGuestIds.add(session.guestId)
 
     this.sendJson(res, 200, {
       token: session.token,

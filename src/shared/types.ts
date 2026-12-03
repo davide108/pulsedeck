@@ -36,6 +36,22 @@ export interface FolderRecord {
   trackCount?: number
 }
 
+export type HotCueIndex = 0 | 1 | 2 | 3
+
+export interface TrackHotCue {
+  slot: HotCueIndex
+  timeSec: number
+  label?: string | null
+  color?: string | null
+}
+
+export const DEFAULT_HOT_CUE_COLORS: Record<HotCueIndex, string> = {
+  0: '#ef4444',
+  1: '#f59e0b',
+  2: '#10b981',
+  3: '#38bdf8'
+}
+
 export interface TrackRecord {
   id: number
   folderId: number
@@ -62,6 +78,8 @@ export interface TrackRecord {
   waveformPeaks: number[] | null
   introCueSec: number | null
   outroCueSec: number | null
+  hotCues: TrackHotCue[]
+  beatgridOffsetSec: number | null
   analysisStatus: AnalysisStatus
   isMissing: boolean
   playCount: number
@@ -256,6 +274,7 @@ export interface DeckTelemetry {
   loopBeats: LoopBeats
   loopStartSec: number | null
   loopEndSec: number | null
+  pflEnabled: boolean
 }
 
 export interface TransitionTelemetry {
@@ -304,6 +323,9 @@ export interface AudioSettings {
   limiterEnabled: boolean
   seekStepSec: number
   manualCrossfadeSec: number
+  outputDeviceId: string
+  cueOutputDeviceId: string
+  cueVolume: number
 }
 
 export interface AppearanceSettings {
@@ -436,6 +458,7 @@ export interface PartyQueueTrackSnapshot {
   title: string
   artist: string
   album: string
+  artworkPath?: string | null
   duration: number
   bpm: number | null
   camelotKey: string | null
@@ -447,6 +470,7 @@ export interface PartyNowPlayingSnapshot {
   title: string
   artist: string
   album: string
+  artworkPath?: string | null
   duration: number
   currentTime: number
   isPlaying: boolean
@@ -460,9 +484,41 @@ export interface PartyPlaybackSnapshot {
   upNext: PartyQueueTrackSnapshot[]
 }
 
+export type PartyTvCommand =
+  | { type: 'toggle-play-pause' }
+  | { type: 'mix-next' }
+  | { type: 'seek'; timeSec: number }
+
 export type PartyModerationAction = 'approve' | 'dismiss' | 'retry' | 'mark-enqueued'
 
 export type PartyClearScope = 'resolved' | 'bookmarks' | 'all'
+
+export interface PartyRecapTopTrack {
+  trackId: number | null
+  title: string
+  artist: string
+  votes: number
+  requestedBy: string | null
+}
+
+export interface PartyRecapTopArtist {
+  artist: string
+  requestCount: number
+}
+
+export interface PartySessionRecap {
+  sessionId: string
+  startedAt: number
+  endedAt: number
+  durationSec: number
+  totalGuests: number
+  totalRequests: number
+  acceptedRequests: number
+  downloadedRequests: number
+  totalVotesCast: number
+  topArtist: PartyRecapTopArtist | null
+  mostUpvotedTrack: PartyRecapTopTrack | null
+}
 
 export interface PartySessionState {
   active: boolean
@@ -478,6 +534,7 @@ export interface PartySessionState {
   votesByTrackId: Record<number, number>
   requesterByTrackId: Record<number, string>
   downloadedFilesCount: number
+  lastRecap: PartySessionRecap | null
 }
 
 export interface AppSettings {
@@ -540,7 +597,10 @@ export const DEFAULT_AUDIO_SETTINGS: AudioSettings = {
   replayGainEnabled: true,
   limiterEnabled: true,
   seekStepSec: 5,
-  manualCrossfadeSec: 1.75
+  manualCrossfadeSec: 1.75,
+  outputDeviceId: '',
+  cueOutputDeviceId: '',
+  cueVolume: 0.85
 }
 
 export const DEFAULT_APPEARANCE_SETTINGS: AppearanceSettings = {

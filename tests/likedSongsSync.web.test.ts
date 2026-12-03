@@ -38,6 +38,8 @@ function makeRendererTrack(
     waveformPeaks: [0.2, 0.5, 0.8, 0.4],
     introCueSec: 8,
     outroCueSec: 185,
+    hotCues: [],
+    beatgridOffsetSec: null,
     analysisStatus: 'done',
     isMissing: false,
     playCount: 0,
@@ -127,7 +129,8 @@ describe('liked songs player & scheduler state sync', () => {
             loopEnabled: false,
             loopBeats: 8 as const,
             loopStartSec: null,
-            loopEndSec: null
+            loopEndSec: null,
+            pflEnabled: false
           },
           B: {
             deckId: 'B' as const,
@@ -146,7 +149,8 @@ describe('liked songs player & scheduler state sync', () => {
             loopEnabled: false,
             loopBeats: 8 as const,
             loopStartSec: null,
-            loopEndSec: null
+            loopEndSec: null,
+            pflEnabled: false
           }
         },
         transition: {
@@ -249,7 +253,8 @@ describe('liked songs player & scheduler state sync', () => {
           loopEnabled: false,
           loopBeats: 8 as const,
           loopStartSec: null,
-          loopEndSec: null
+          loopEndSec: null,
+          pflEnabled: false
         },
         B: {
           deckId: 'B' as const,
@@ -268,7 +273,8 @@ describe('liked songs player & scheduler state sync', () => {
           loopEnabled: false,
           loopBeats: 8 as const,
           loopStartSec: null,
-          loopEndSec: null
+          loopEndSec: null,
+          pflEnabled: false
         }
       },
       transition: {

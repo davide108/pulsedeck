@@ -38,6 +38,8 @@ CREATE TABLE IF NOT EXISTS tracks (
   waveform_peaks TEXT,
   intro_cue_sec REAL,
   outro_cue_sec REAL,
+  hot_cues TEXT,
+  beatgrid_offset_sec REAL,
   analysis_status TEXT NOT NULL DEFAULT 'pending',
   is_missing INTEGER NOT NULL DEFAULT 0,
   play_count INTEGER NOT NULL DEFAULT 0,
@@ -125,6 +127,12 @@ export function createDatabase(dbPath: string): Database.Database {
   }
   if (!trackColumns.some((column) => column.name === 'liked_at')) {
     db.exec('ALTER TABLE tracks ADD COLUMN liked_at INTEGER')
+  }
+  if (!trackColumns.some((column) => column.name === 'hot_cues')) {
+    db.exec('ALTER TABLE tracks ADD COLUMN hot_cues TEXT')
+  }
+  if (!trackColumns.some((column) => column.name === 'beatgrid_offset_sec')) {
+    db.exec('ALTER TABLE tracks ADD COLUMN beatgrid_offset_sec REAL')
   }
   db.exec('CREATE INDEX IF NOT EXISTS idx_tracks_liked_at ON tracks(liked_at)')
 

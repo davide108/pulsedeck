@@ -18,6 +18,7 @@ import {
   type AutoDjQueueItem,
   type PlayHistoryInput,
   type RepeatMode,
+  type TrackHotCue,
   type TrackRecord
 } from '../../../shared/types'
 import type { DualDeckEngine } from './DualDeckEngine'
@@ -37,6 +38,26 @@ function mergeTrackPreservingPeaks(prev: TrackRecord, next: TrackRecord): TrackR
   }
 }
 
+function areHotCuesEqual(a: TrackHotCue[] | undefined, b: TrackHotCue[] | undefined): boolean {
+  const listA = a ?? []
+  const listB = b ?? []
+  if (listA === listB) return true
+  if (listA.length !== listB.length) return false
+  for (let i = 0; i < listA.length; i++) {
+    const ca = listA[i]
+    const cb = listB[i]
+    if (
+      ca.slot !== cb.slot ||
+      ca.timeSec !== cb.timeSec ||
+      (ca.label ?? null) !== (cb.label ?? null) ||
+      (ca.color ?? null) !== (cb.color ?? null)
+    ) {
+      return false
+    }
+  }
+  return true
+}
+
 function didTrackDisplayOrLikeChange(prev: TrackRecord, next: TrackRecord): boolean {
   return (
     Boolean(prev.isLiked) !== Boolean(next.isLiked) ||
@@ -53,6 +74,8 @@ function didTrackDisplayOrLikeChange(prev: TrackRecord, next: TrackRecord): bool
     prev.duration !== next.duration ||
     prev.introCueSec !== next.introCueSec ||
     prev.outroCueSec !== next.outroCueSec ||
+    (prev.beatgridOffsetSec ?? null) !== (next.beatgridOffsetSec ?? null) ||
+    !areHotCuesEqual(prev.hotCues, next.hotCues) ||
     prev.replaygainDb !== next.replaygainDb ||
     prev.analysisStatus !== next.analysisStatus ||
     (prev.metadataEditedAt ?? null) !== (next.metadataEditedAt ?? null)

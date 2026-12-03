@@ -2,14 +2,17 @@ import { create } from 'zustand'
 import { AnalysisManager, type AnalysisProgress } from '@/audio/AnalysisManager'
 import {
   DualDeckEngine,
+  isAudioSinkIdSupported,
   type EngineTelemetrySnapshot
 } from '@/audio/DualDeckEngine'
 import { TransitionScheduler } from '@/audio/TransitionScheduler'
+import { useLibraryStore } from '@/store/useLibraryStore'
 import {
   DEFAULT_APPEARANCE_SETTINGS,
   DEFAULT_APP_SETTINGS,
   DEFAULT_AUDIO_SETTINGS,
   DEFAULT_AUTO_DJ_CONFIG,
+  DEFAULT_HOT_CUE_COLORS,
   DEFAULT_LIBRARY_SETTINGS,
   type AppearanceSettings,
   type AudioSettings,
@@ -18,20 +21,53 @@ import {
   type DeckEqState,
   type DeckId,
   type DeckTelemetry,
+  type HotCueIndex,
   type LibrarySettings,
   type LoopBeats,
   type RepeatMode,
+  type TrackHotCue,
   type TrackRecord,
   type UpdateState
 } from '@shared/types'
 
 export type NowPlayingTab = 'visualizer' | 'lyrics'
 
+export interface AudioOutputDeviceInfo {
+  deviceId: string
+  label: string
+  groupId: string
+}
+
 export interface ToastMessage {
   id: string
   type: 'error' | 'info'
   title: string
   message: string
+}
+
+export function computeAlignedBeatgridOffset(currentTimeSec: number, bpm: number | null): number {
+  const safeTime = Number.isFinite(currentTimeSec) ? Math.max(0, currentTimeSec) : 0
+  const beatSec = bpm !== null && Number.isFinite(bpm) && bpm > 0 ? 60 / bpm : 0.5
+  const rawPhase = ((safeTime % beatSec) + beatSec) % beatSec
+  const rounded = Number(rawPhase.toFixed(4))
+  return rounded >= beatSec ? 0 : rounded
+}
+
+export function computeNudgedBeatgridOffset(
+  currentOffsetSec: number | null,
+  deltaSec: number,
+  bpm: number | null
+): number {
+  const base = currentOffsetSec !== null && Number.isFinite(currentOffsetSec) ? currentOffsetSec : 0
+  const safeDelta = Number.isFinite(deltaSec) ? deltaSec : 0
+  const raw = base + safeDelta
+  if (bpm !== null && Number.isFinite(bpm) && bpm > 0) {
+    const beatSec = 60 / bpm
+    const wrapped = ((raw % beatSec) + beatSec) % beatSec
+    const rounded = Number(wrapped.toFixed(4))
+    return rounded >= beatSec ? 0 : rounded
+  }
+  return Number(raw.toFixed(4))
 }
 
 const EMPTY_TELEMETRY: EngineTelemetrySnapshot = {
@@ -55,7 +91,8 @@ const EMPTY_TELEMETRY: EngineTelemetrySnapshot = {
       loopEnabled: false,
       loopBeats: 8,
       loopStartSec: null,
-      loopEndSec: null
+      loopEndSec: null,
+      pflEnabled: false
     },
     B: {
       deckId: 'B',
@@ -74,7 +111,8 @@ const EMPTY_TELEMETRY: EngineTelemetrySnapshot = {
       loopEnabled: false,
       loopBeats: 8,
       loopStartSec: null,
-      loopEndSec: null
+      loopEndSec: null,
+      pflEnabled: false
     }
   },
   transition: {
@@ -104,6 +142,7 @@ let scheduler: TransitionScheduler | null = null
 let analysisManager: AnalysisManager | null = null
 let rafId: number | null = null
 let volumePersistTimer: ReturnType<typeof setTimeout> | null = null
+let cueVolumePersistTimer: ReturnType<typeof setTimeout> | null = null
 let lastTelemetryCommitMs = 0
 let wasTelemetryHidden = false
 
@@ -147,6 +186,26 @@ function setCachedWaveformPeaks(trackId: number, peaks: number[]): number[] {
   return peaks
 }
 
+function areHotCuesEqual(a: TrackHotCue[] | undefined, b: TrackHotCue[] | undefined): boolean {
+  const listA = a ?? []
+  const listB = b ?? []
+  if (listA === listB) return true
+  if (listA.length !== listB.length) return false
+  for (let i = 0; i < listA.length; i++) {
+    const ca = listA[i]
+    const cb = listB[i]
+    if (
+      ca.slot !== cb.slot ||
+      ca.timeSec !== cb.timeSec ||
+      (ca.label ?? null) !== (cb.label ?? null) ||
+      (ca.color ?? null) !== (cb.color ?? null)
+    ) {
+      return false
+    }
+  }
+  return true
+}
+
 function isSameTrackSnapshot(a: TrackRecord | null, b: TrackRecord | null): boolean {
   if (a === b) return true
   if (!a || !b) return false
@@ -171,6 +230,8 @@ function isSameTrackSnapshot(a: TrackRecord | null, b: TrackRecord | null): bool
     a.waveformPeaks === b.waveformPeaks &&
     a.introCueSec === b.introCueSec &&
     a.outroCueSec === b.outroCueSec &&
+    (a.beatgridOffsetSec ?? null) === (b.beatgridOffsetSec ?? null) &&
+    areHotCuesEqual(a.hotCues, b.hotCues) &&
     a.analysisStatus === b.analysisStatus &&
     a.isMissing === b.isMissing &&
     a.playCount === b.playCount &&
@@ -205,6 +266,9 @@ interface PlayerState {
   nowPlayingTab: NowPlayingTab
   toasts: ToastMessage[]
   libraryTracks: TrackRecord[]
+  availableAudioOutputs: AudioOutputDeviceInfo[]
+  isSinkIdSupported: boolean
+  pflNotice: string | null
 
   init: () => Promise<() => void>
   syncLibraryTracks: (tracks: TrackRecord[]) => void
@@ -256,6 +320,24 @@ interface PlayerState {
   syncDeckBpm: (deckId: DeckId) => void
   setDeckCuePoint: (deckId: DeckId, sec?: number) => void
   jumpToDeckCue: (deckId: DeckId) => void
+  setDeckHotCue: (
+    deckId: DeckId,
+    slot: HotCueIndex,
+    options?: { timeSec?: number; label?: string | null; color?: string | null }
+  ) => Promise<TrackRecord | null>
+  jumpDeckHotCue: (deckId: DeckId, slot: HotCueIndex) => Promise<void>
+  clearDeckHotCue: (deckId: DeckId, slot: HotCueIndex) => Promise<TrackRecord | null>
+  setDeckBeatgridOffset: (
+    deckId: DeckId,
+    offsetSec: number | null
+  ) => Promise<TrackRecord | null>
+  nudgeDeckBeatgrid: (deckId: DeckId, deltaSec: number) => Promise<TrackRecord | null>
+  setBeatgridToCurrentTime: (deckId: DeckId) => Promise<TrackRecord | null>
+  setDeckPfl: (deckId: DeckId, enabled: boolean) => void
+  setOutputDevice: (deviceId: string) => Promise<boolean>
+  setCueOutputDevice: (deviceId: string) => Promise<boolean>
+  setCueVolume: (volume: number) => void
+  refreshAudioOutputs: () => Promise<AudioOutputDeviceInfo[]>
   toggleDeckLoop: (deckId: DeckId, beats?: LoopBeats) => void
   setDeckLoopBeats: (deckId: DeckId, beats: LoopBeats) => void
   setDeckChannelGain: (deckId: DeckId, gain: number) => void
@@ -449,7 +531,9 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
       (hydratedDeckATrack?.waveformPeaks !== null) !==
         (prevSnap.decks.A.track?.waveformPeaks !== null) ||
       (hydratedDeckBTrack?.waveformPeaks !== null) !==
-        (prevSnap.decks.B.track?.waveformPeaks !== null)
+        (prevSnap.decks.B.track?.waveformPeaks !== null) ||
+      deckA.pflEnabled !== prevSnap.decks.A.pflEnabled ||
+      deckB.pflEnabled !== prevSnap.decks.B.pflEnabled
 
     const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now()
     const minIntervalMs =
@@ -492,6 +576,39 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
     rafId = requestAnimationFrame(tick)
   }
 
+  const syncTrackToLibraryStore = (updated: TrackRecord) => {
+    if (typeof useLibraryStore?.setState !== 'function') return
+    const listUpdated =
+      updated.waveformPeaks !== null ? { ...updated, waveformPeaks: null } : updated
+    useLibraryStore.setState((state) => {
+      const hasInTracks = state.tracks.some((t) => t.id === updated.id)
+      const hasInAll = state.allTracks.some((t) => t.id === updated.id)
+      const hasInEditing = state.editingTrack?.id === updated.id
+      if (!hasInTracks && !hasInAll && !hasInEditing) return state
+      return {
+        ...(hasInTracks
+          ? { tracks: state.tracks.map((t) => (t.id === updated.id ? listUpdated : t)) }
+          : {}),
+        ...(hasInAll
+          ? { allTracks: state.allTracks.map((t) => (t.id === updated.id ? listUpdated : t)) }
+          : {}),
+        ...(hasInEditing ? { editingTrack: updated } : {})
+      }
+    })
+  }
+
+  const computePflNotice = (
+    cueOutputDeviceId: string,
+    snap?: EngineTelemetrySnapshot
+  ): string | null => {
+    const currentSnap = snap ?? engine?.getTelemetry() ?? get().telemetry
+    const anyPfl = currentSnap.decks.A.pflEnabled || currentSnap.decks.B.pflEnabled
+    if (!anyPfl || cueOutputDeviceId.trim().length > 0) {
+      return null
+    }
+    return 'Single-device preview: select a Headphone / Cue Output Device in Settings → Audio to hear Pre-Fade Listen separately.'
+  }
+
   return {
     activeTrack: null,
     activeSource: 'manual',
@@ -516,6 +633,9 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
     nowPlayingTab: 'visualizer',
     toasts: [],
     libraryTracks: [],
+    availableAudioOutputs: [],
+    isSinkIdSupported: isAudioSinkIdSupported(),
+    pflNotice: null,
 
     init: async () => {
       // Tear down any stale instances (handles React StrictMode cleanly)
@@ -531,17 +651,29 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
         // Fallback to defaults if settings cannot be loaded
       }
 
+      const mergedAudioSettings: AudioSettings = {
+        ...DEFAULT_AUDIO_SETTINGS,
+        ...settings.audio
+      }
+
       const nextEngine = new DualDeckEngine()
       nextEngine.setMasterVolume(settings.volume)
       nextEngine.setMuted(settings.muted)
-      nextEngine.setReplayGainEnabled(settings.audio.replayGainEnabled)
-      nextEngine.setLimiterEnabled(settings.audio.limiterEnabled)
+      nextEngine.setReplayGainEnabled(mergedAudioSettings.replayGainEnabled)
+      nextEngine.setLimiterEnabled(mergedAudioSettings.limiterEnabled)
+      nextEngine.setCueVolume(mergedAudioSettings.cueVolume)
+      if (mergedAudioSettings.outputDeviceId) {
+        void nextEngine.setOutputDevice(mergedAudioSettings.outputDeviceId)
+      }
+      if (mergedAudioSettings.cueOutputDeviceId) {
+        void nextEngine.setCueOutputDevice(mergedAudioSettings.cueOutputDeviceId)
+      }
 
       const nextScheduler = new TransitionScheduler(nextEngine, settings.autoDj)
       nextScheduler.setShuffle(settings.shuffle)
       nextScheduler.setRepeatMode(settings.repeatMode)
       nextScheduler.setAudioOptions({
-        manualCrossfadeSec: settings.audio.manualCrossfadeSec,
+        manualCrossfadeSec: mergedAudioSettings.manualCrossfadeSec,
         earlySkipThresholdSec: settings.library.earlySkipThresholdSec
       })
 
@@ -557,12 +689,25 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
         shuffle: settings.shuffle,
         repeatMode: settings.repeatMode,
         autoDjConfig: settings.autoDj,
-        audioSettings: settings.audio,
+        audioSettings: mergedAudioSettings,
         appearanceSettings: settings.appearance,
         librarySettings: settings.library,
         sidebarCollapsed: settings.sidebarCollapsed,
-        autoCheckUpdates: settings.autoCheckUpdates
+        autoCheckUpdates: settings.autoCheckUpdates,
+        isSinkIdSupported: nextEngine.isSinkIdSupported(),
+        pflNotice: null
       })
+
+      void get().refreshAudioOutputs()
+
+      const handleDeviceChange = () => {
+        void get().refreshAudioOutputs()
+      }
+      const mediaDevices =
+        typeof navigator !== 'undefined' ? navigator.mediaDevices : undefined
+      if (mediaDevices && typeof mediaDevices.addEventListener === 'function') {
+        mediaDevices.addEventListener('devicechange', handleDeviceChange)
+      }
 
       const cachedTracks = get().libraryTracks
       if (cachedTracks.length > 0) {
@@ -663,6 +808,13 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
         if (volumePersistTimer) {
           clearTimeout(volumePersistTimer)
           volumePersistTimer = null
+        }
+        if (cueVolumePersistTimer) {
+          clearTimeout(cueVolumePersistTimer)
+          cueVolumePersistTimer = null
+        }
+        if (mediaDevices && typeof mediaDevices.removeEventListener === 'function') {
+          mediaDevices.removeEventListener('devicechange', handleDeviceChange)
         }
         unsubErr()
         unsubEnded()
@@ -1016,7 +1168,19 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
       if (partial.manualCrossfadeSec !== undefined) {
         scheduler?.setAudioOptions({ manualCrossfadeSec: next.manualCrossfadeSec })
       }
-      set({ audioSettings: next })
+      if (partial.outputDeviceId !== undefined) {
+        void engine?.setOutputDevice(next.outputDeviceId)
+      }
+      if (partial.cueOutputDeviceId !== undefined) {
+        void engine?.setCueOutputDevice(next.cueOutputDeviceId)
+      }
+      if (partial.cueVolume !== undefined) {
+        engine?.setCueVolume(next.cueVolume)
+      }
+      set({
+        audioSettings: next,
+        pflNotice: computePflNotice(next.cueOutputDeviceId)
+      })
       syncTelemetryOnce()
       void window.api.settings.set('audio', next).catch(() => {})
     },
@@ -1068,6 +1232,11 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
       engine?.setMuted(defaults.muted)
       engine?.setReplayGainEnabled(defaults.audio.replayGainEnabled)
       engine?.setLimiterEnabled(defaults.audio.limiterEnabled)
+      engine?.setCueVolume(defaults.audio.cueVolume)
+      engine?.setDeckPfl('A', false)
+      engine?.setDeckPfl('B', false)
+      void engine?.setOutputDevice(defaults.audio.outputDeviceId)
+      void engine?.setCueOutputDevice(defaults.audio.cueOutputDeviceId)
       engine?.resetAllDeckEq()
 
       scheduler?.setShuffle(defaults.shuffle)
@@ -1094,7 +1263,8 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
         appearanceSettings: { ...defaults.appearance },
         librarySettings: { ...defaults.library },
         sidebarCollapsed: defaults.sidebarCollapsed,
-        autoCheckUpdates: defaults.autoCheckUpdates
+        autoCheckUpdates: defaults.autoCheckUpdates,
+        pflNotice: null
       })
       syncTelemetryOnce()
 
@@ -1222,6 +1392,313 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
       if (!engine) return
       engine.jumpToDeckCue(deckId)
       syncTelemetryOnce()
+    },
+
+    setDeckHotCue: async (deckId, slot, options) => {
+      const deck = engine?.getTelemetry().decks[deckId] ?? get().telemetry.decks[deckId]
+      const track = deck?.track
+      if (!track) return null
+
+      const maxDur = deck.duration > 0 ? deck.duration : track.duration
+      const rawTime =
+        options?.timeSec !== undefined && Number.isFinite(options.timeSec)
+          ? options.timeSec
+          : deck.currentTime
+      const clampedTime = Number(
+        Math.max(0, Math.min(Math.max(0, maxDur - 0.05), Number.isFinite(rawTime) ? rawTime : 0)).toFixed(3)
+      )
+
+      const existing = (track.hotCues ?? []).find((c) => c.slot === slot)
+      const cue: TrackHotCue = {
+        slot,
+        timeSec: clampedTime,
+        label: options?.label !== undefined ? options.label : (existing?.label ?? null),
+        color:
+          options?.color !== undefined
+            ? options.color
+            : (existing?.color ?? DEFAULT_HOT_CUE_COLORS[slot])
+      }
+
+      const nextHotCues = [...(track.hotCues ?? []).filter((c) => c.slot !== slot), cue].sort(
+        (a, b) => a.slot - b.slot
+      )
+      const optimisticTrack: TrackRecord = {
+        ...track,
+        hotCues: nextHotCues
+      }
+
+      get().refreshActiveTrack(optimisticTrack)
+      syncTrackToLibraryStore(optimisticTrack)
+      syncTelemetryOnce()
+
+      if (typeof window === 'undefined' || !window.api?.tracks?.setHotCue) {
+        return optimisticTrack
+      }
+
+      try {
+        const updated = await window.api.tracks.setHotCue(track.id, cue)
+        if (updated) {
+          get().refreshActiveTrack(updated)
+          syncTrackToLibraryStore(updated)
+          syncTelemetryOnce()
+          return updated
+        }
+        return optimisticTrack
+      } catch (err) {
+        get().refreshActiveTrack(track)
+        syncTrackToLibraryStore(track)
+        syncTelemetryOnce()
+        get().pushToast({
+          type: 'error',
+          title: 'Hot Cue Save Failed',
+          message: err instanceof Error ? err.message : 'Unable to save hot cue.'
+        })
+        return null
+      }
+    },
+
+    jumpDeckHotCue: async (deckId, slot) => {
+      const deck = engine?.getTelemetry().decks[deckId] ?? get().telemetry.decks[deckId]
+      const track = deck?.track
+      if (!track) return
+
+      const existing = (track.hotCues ?? []).find((c) => c.slot === slot)
+      if (existing) {
+        get().seekDeck(deckId, existing.timeSec)
+      } else {
+        await get().setDeckHotCue(deckId, slot)
+      }
+    },
+
+    clearDeckHotCue: async (deckId, slot) => {
+      const deck = engine?.getTelemetry().decks[deckId] ?? get().telemetry.decks[deckId]
+      const track = deck?.track
+      if (!track) return null
+
+      const nextHotCues = (track.hotCues ?? []).filter((c) => c.slot !== slot)
+      const optimisticTrack: TrackRecord = {
+        ...track,
+        hotCues: nextHotCues
+      }
+
+      get().refreshActiveTrack(optimisticTrack)
+      syncTrackToLibraryStore(optimisticTrack)
+      syncTelemetryOnce()
+
+      if (typeof window === 'undefined' || !window.api?.tracks?.clearHotCue) {
+        return optimisticTrack
+      }
+
+      try {
+        const updated = await window.api.tracks.clearHotCue(track.id, slot)
+        if (updated) {
+          get().refreshActiveTrack(updated)
+          syncTrackToLibraryStore(updated)
+          syncTelemetryOnce()
+          return updated
+        }
+        return optimisticTrack
+      } catch (err) {
+        get().refreshActiveTrack(track)
+        syncTrackToLibraryStore(track)
+        syncTelemetryOnce()
+        get().pushToast({
+          type: 'error',
+          title: 'Hot Cue Clear Failed',
+          message: err instanceof Error ? err.message : 'Unable to clear hot cue.'
+        })
+        return null
+      }
+    },
+
+    setDeckBeatgridOffset: async (deckId, offsetSec) => {
+      const deck = engine?.getTelemetry().decks[deckId] ?? get().telemetry.decks[deckId]
+      const track = deck?.track
+      if (!track) return null
+
+      const normalized =
+        offsetSec === null || !Number.isFinite(offsetSec)
+          ? null
+          : Number(offsetSec.toFixed(4))
+
+      const optimisticTrack: TrackRecord = {
+        ...track,
+        beatgridOffsetSec: normalized
+      }
+
+      get().refreshActiveTrack(optimisticTrack)
+      syncTrackToLibraryStore(optimisticTrack)
+      syncTelemetryOnce()
+
+      if (typeof window === 'undefined' || !window.api?.tracks?.setBeatgridOffset) {
+        return optimisticTrack
+      }
+
+      try {
+        const updated = await window.api.tracks.setBeatgridOffset(track.id, normalized)
+        if (updated) {
+          get().refreshActiveTrack(updated)
+          syncTrackToLibraryStore(updated)
+          syncTelemetryOnce()
+          return updated
+        }
+        return optimisticTrack
+      } catch (err) {
+        get().refreshActiveTrack(track)
+        syncTrackToLibraryStore(track)
+        syncTelemetryOnce()
+        get().pushToast({
+          type: 'error',
+          title: 'Beatgrid Save Failed',
+          message: err instanceof Error ? err.message : 'Unable to save beatgrid offset.'
+        })
+        return null
+      }
+    },
+
+    nudgeDeckBeatgrid: async (deckId, deltaSec) => {
+      if (!Number.isFinite(deltaSec)) return null
+      const deck = engine?.getTelemetry().decks[deckId] ?? get().telemetry.decks[deckId]
+      const track = deck?.track
+      if (!track) return null
+      const nextOffset = computeNudgedBeatgridOffset(
+        track.beatgridOffsetSec ?? null,
+        deltaSec,
+        track.bpm
+      )
+      return get().setDeckBeatgridOffset(deckId, nextOffset)
+    },
+
+    setBeatgridToCurrentTime: async (deckId) => {
+      const deck = engine?.getTelemetry().decks[deckId] ?? get().telemetry.decks[deckId]
+      const track = deck?.track
+      if (!track) return null
+      const nextOffset = computeAlignedBeatgridOffset(deck.currentTime, track.bpm)
+      return get().setDeckBeatgridOffset(deckId, nextOffset)
+    },
+
+    setDeckPfl: (deckId, enabled) => {
+      const nextEnabled = Boolean(enabled)
+      engine?.setDeckPfl(deckId, nextEnabled)
+      syncTelemetryOnce()
+
+      const cueOutputDeviceId = get().audioSettings.cueOutputDeviceId
+      const notice = computePflNotice(cueOutputDeviceId)
+      const prevNotice = get().pflNotice
+      set({ pflNotice: notice })
+
+      if (nextEnabled && !cueOutputDeviceId && !prevNotice) {
+        get().pushToast({
+          type: 'info',
+          title: 'Headphone Cue (Single-Device Mode)',
+          message:
+            'Select a dedicated Headphone / Cue Output Device in Settings → Audio to hear Pre-Fade Listen separately.'
+        })
+      }
+    },
+
+    setOutputDevice: async (deviceId) => {
+      const normalized = typeof deviceId === 'string' ? deviceId.trim() : ''
+      const ok = engine ? await engine.setOutputDevice(normalized) : normalized === ''
+      const effectiveId = ok ? normalized : (engine?.getOutputDeviceId() ?? '')
+      const next: AudioSettings = {
+        ...get().audioSettings,
+        outputDeviceId: effectiveId
+      }
+      set({ audioSettings: next })
+      if (typeof window !== 'undefined' && window.api?.settings?.set) {
+        void window.api.settings.set('audio', next).catch(() => {})
+      }
+      if (!ok && normalized !== '') {
+        get().pushToast({
+          type: 'error',
+          title: 'Audio Output Unavailable',
+          message: 'Could not switch to the selected output device. Using System Default instead.'
+        })
+      }
+      return ok
+    },
+
+    setCueOutputDevice: async (deviceId) => {
+      const normalized = typeof deviceId === 'string' ? deviceId.trim() : ''
+      const ok = engine ? await engine.setCueOutputDevice(normalized) : normalized === ''
+      const effectiveId = ok ? normalized : (engine?.getCueOutputDeviceId() ?? '')
+      const next: AudioSettings = {
+        ...get().audioSettings,
+        cueOutputDeviceId: effectiveId
+      }
+      set({
+        audioSettings: next,
+        pflNotice: computePflNotice(effectiveId)
+      })
+      if (typeof window !== 'undefined' && window.api?.settings?.set) {
+        void window.api.settings.set('audio', next).catch(() => {})
+      }
+      if (!ok && normalized !== '') {
+        get().pushToast({
+          type: 'error',
+          title: 'Headphone Cue Device Unavailable',
+          message: 'Could not route Pre-Fade Listen to the selected audio device.'
+        })
+      }
+      return ok
+    },
+
+    setCueVolume: (volume) => {
+      const clamped = Math.max(0, Math.min(1, Number.isFinite(volume) ? volume : 0.85))
+      engine?.setCueVolume(clamped)
+      const next: AudioSettings = {
+        ...get().audioSettings,
+        cueVolume: clamped
+      }
+      set({ audioSettings: next })
+
+      if (cueVolumePersistTimer) clearTimeout(cueVolumePersistTimer)
+      cueVolumePersistTimer = setTimeout(() => {
+        cueVolumePersistTimer = null
+        if (typeof window !== 'undefined' && window.api?.settings?.set) {
+          void window.api.settings.set('audio', get().audioSettings).catch(() => {})
+        }
+      }, 200)
+    },
+
+    refreshAudioOutputs: async () => {
+      const sinkSupported = engine?.isSinkIdSupported() ?? isAudioSinkIdSupported()
+      if (
+        typeof navigator === 'undefined' ||
+        !navigator.mediaDevices ||
+        typeof navigator.mediaDevices.enumerateDevices !== 'function'
+      ) {
+        set({ availableAudioOutputs: [], isSinkIdSupported: sinkSupported })
+        return []
+      }
+
+      try {
+        const devices = await navigator.mediaDevices.enumerateDevices()
+        const seen = new Set<string>()
+        const outputs: AudioOutputDeviceInfo[] = []
+        let fallbackIdx = 1
+
+        for (const device of devices) {
+          if (device.kind !== 'audiooutput') continue
+          const id = (device.deviceId ?? '').trim()
+          if (!id || id === 'default' || seen.has(id)) continue
+          seen.add(id)
+          const label = device.label?.trim() || `Audio Output ${fallbackIdx}`
+          fallbackIdx++
+          outputs.push({
+            deviceId: id,
+            label,
+            groupId: device.groupId ?? ''
+          })
+        }
+
+        set({ availableAudioOutputs: outputs, isSinkIdSupported: sinkSupported })
+        return outputs
+      } catch {
+        set({ isSinkIdSupported: sinkSupported })
+        return get().availableAudioOutputs
+      }
     },
 
     toggleDeckLoop: (deckId, beats) => {

@@ -33,6 +33,8 @@ function makeTrack(id: number): TrackRecord {
     waveformPeaks: null,
     introCueSec: 2,
     outroCueSec: 200,
+    hotCues: [],
+    beatgridOffsetSec: null,
     analysisStatus: 'done',
     isMissing: false,
     playCount: 0,

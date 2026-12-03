@@ -4,14 +4,17 @@ import { type BrowserWindow, dialog, ipcMain, shell } from 'electron'
 import { IPC_CHANNELS } from '../shared/ipc'
 import type {
   AppSettings,
+  HotCueIndex,
   LyricsFetchOptions,
   PartyClearScope,
   PartyModerationAction,
   PartyPlaybackSnapshot,
   PartySettings,
+  PartyTvCommand,
   PlayHistoryInput,
   SaveLyricsInput,
   TrackAnalysisPayload,
+  TrackHotCue,
   TrackMetadataUpdateInput,
   TrackQueryFilter
 } from '../shared/types'
@@ -35,6 +38,16 @@ export interface WindowController {
   isMaximized: () => boolean
 }
 
+export interface PartyTvController {
+  openTvWindow: () => boolean
+  closeTvWindow: () => void
+  isTvWindowOpen: () => boolean
+  forwardPlayback: (snapshot: PartyPlaybackSnapshot) => void
+  getLatestPlayback: () => PartyPlaybackSnapshot
+  forwardSpectrum: (bins: number[]) => void
+  forwardCommandToMain: (command: PartyTvCommand) => void
+}
+
 export interface IpcHandlerDeps {
   repos: Repositories
   scanner: FolderScanner
@@ -45,6 +58,7 @@ export interface IpcHandlerDeps {
   partyService: PartyService
   getMainWindow: () => BrowserWindow | null
   windowController: WindowController
+  partyTvController: PartyTvController
   emitTracksChanged: () => void
   scheduleTracksChanged: () => void
 }
@@ -63,6 +77,7 @@ export function registerIpcHandlers(deps: IpcHandlerDeps): void {
     partyService,
     getMainWindow,
     windowController,
+    partyTvController,
     emitTracksChanged,
     scheduleTracksChanged
   } = deps
@@ -235,6 +250,39 @@ export function registerIpcHandlers(deps: IpcHandlerDeps): void {
   )
 
   ipcMain.handle(
+    IPC_CHANNELS.TRACKS_SET_HOT_CUE,
+    (_event, trackId: number, cue: TrackHotCue) => {
+      const updated = repos.tracks.setHotCue(trackId, cue)
+      if (updated) {
+        emitTracksChanged()
+      }
+      return updated
+    }
+  )
+
+  ipcMain.handle(
+    IPC_CHANNELS.TRACKS_CLEAR_HOT_CUE,
+    (_event, trackId: number, slot: HotCueIndex) => {
+      const updated = repos.tracks.clearHotCue(trackId, slot)
+      if (updated) {
+        emitTracksChanged()
+      }
+      return updated
+    }
+  )
+
+  ipcMain.handle(
+    IPC_CHANNELS.TRACKS_SET_BEATGRID_OFFSET,
+    (_event, trackId: number, offsetSec: number | null) => {
+      const updated = repos.tracks.setBeatgridOffset(trackId, offsetSec)
+      if (updated) {
+        emitTracksChanged()
+      }
+      return updated
+    }
+  )
+
+  ipcMain.handle(
     IPC_CHANNELS.LYRICS_GET_FOR_TRACK,
     (_event, trackId: number, options?: LyricsFetchOptions) =>
       lyricsService.getForTrack(trackId, options)
@@ -381,5 +429,22 @@ export function registerIpcHandlers(deps: IpcHandlerDeps): void {
   ipcMain.handle(IPC_CHANNELS.PARTY_CLEAN_DOWNLOADS, () => partyService.cleanDownloads())
   ipcMain.on(IPC_CHANNELS.PARTY_SYNC_PLAYBACK, (_event, snapshot: PartyPlaybackSnapshot) => {
     partyService.syncPlayback(snapshot)
+    partyTvController.forwardPlayback(snapshot)
+  })
+  ipcMain.handle(IPC_CHANNELS.PARTY_TV_OPEN, () => partyTvController.openTvWindow())
+  ipcMain.handle(IPC_CHANNELS.PARTY_TV_CLOSE, () => {
+    partyTvController.closeTvWindow()
+  })
+  ipcMain.handle(IPC_CHANNELS.PARTY_TV_IS_OPEN, () => partyTvController.isTvWindowOpen())
+  ipcMain.handle(IPC_CHANNELS.PARTY_GET_PLAYBACK, () => partyTvController.getLatestPlayback())
+  ipcMain.on(IPC_CHANNELS.PARTY_TV_SPECTRUM, (_event, bins: number[]) => {
+    if (Array.isArray(bins)) {
+      partyTvController.forwardSpectrum(bins)
+    }
+  })
+  ipcMain.on(IPC_CHANNELS.PARTY_TV_COMMAND, (_event, command: PartyTvCommand) => {
+    if (command && typeof command === 'object' && typeof command.type === 'string') {
+      partyTvController.forwardCommandToMain(command)
+    }
   })
 }

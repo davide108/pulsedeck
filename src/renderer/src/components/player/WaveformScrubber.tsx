@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { DEFAULT_HOT_CUE_COLORS, type TrackHotCue } from '@shared/types'
 import { formatDuration } from '@/utils/format'
 
 interface WaveformScrubberProps {
@@ -7,6 +8,9 @@ interface WaveformScrubberProps {
   currentTime: number
   introCueSec?: number | null
   outroCueSec?: number | null
+  hotCues?: TrackHotCue[]
+  bpm?: number | null
+  beatgridOffsetSec?: number | null
   onSeek?: (timeSec: number) => void
   height?: number
   interactive?: boolean
@@ -79,6 +83,9 @@ export function WaveformScrubber({
   currentTime,
   introCueSec,
   outroCueSec,
+  hotCues,
+  bpm,
+  beatgridOffsetSec,
   onSeek,
   height = 42,
   interactive = true,
@@ -243,6 +250,36 @@ export function WaveformScrubber({
       ctx.fillRect(outroX, 0, width - outroX, height)
     }
 
+    // Subtle beatgrid bar / downbeat ticks behind waveform bars
+    if (duration > 0 && bpm != null && Number.isFinite(bpm) && bpm > 0) {
+      const beatSec = 60 / bpm
+      const barSec = beatSec * 4
+      if (barSec > 0) {
+        const pxPerBar = (barSec / duration) * width
+        const barStride =
+          pxPerBar >= 10 ? 1 : pxPerBar * 2 >= 10 ? 2 : pxPerBar * 4 >= 10 ? 4 : 8
+        const stepSec = barSec * barStride
+        const rawOffset =
+          beatgridOffsetSec != null && Number.isFinite(beatgridOffsetSec) ? beatgridOffsetSec : 0
+        const phase = ((rawOffset % beatSec) + beatSec) % beatSec
+
+        ctx.lineWidth = 1
+        let count = 0
+        for (let t = phase; t <= duration && count < 400; t += stepSec, count++) {
+          const x = Math.round((t / duration) * width) + 0.5
+          if (x < 1 || x > width - 1) continue
+          const isPhraseDownbeat = count % 4 === 0
+          ctx.strokeStyle = isPhraseDownbeat
+            ? 'rgba(255, 255, 255, 0.18)'
+            : 'rgba(255, 255, 255, 0.08)'
+          ctx.beginPath()
+          ctx.moveTo(x, 1)
+          ctx.lineTo(x, height - 1)
+          ctx.stroke()
+        }
+      }
+    }
+
     const playedLayer = playedLayerRef.current
     const unplayedLayer = unplayedLayerRef.current
 
@@ -319,6 +356,45 @@ export function WaveformScrubber({
       }
     }
 
+    // Hot Cue markers (1-4)
+    if (duration > 0 && hotCues && hotCues.length > 0) {
+      for (const cue of hotCues) {
+        if (!Number.isFinite(cue.timeSec) || cue.timeSec < 0 || cue.timeSec > duration) continue
+        const x = Math.max(1, Math.min(width - 1, (cue.timeSec / duration) * width))
+        const color = cue.color || DEFAULT_HOT_CUE_COLORS[cue.slot]
+
+        ctx.strokeStyle = color
+        ctx.lineWidth = 1.5
+        ctx.beginPath()
+        ctx.moveTo(x, 2)
+        ctx.lineTo(x, height - 2)
+        ctx.stroke()
+
+        if (height >= 34) {
+          const badgeSize = 11
+          const bx = Math.max(1, Math.min(width - badgeSize - 1, x - badgeSize / 2))
+          const by = 2
+          ctx.fillStyle = color
+          ctx.beginPath()
+          ctx.roundRect(bx, by, badgeSize, badgeSize, 3)
+          ctx.fill()
+
+          ctx.font = '700 8px monospace'
+          ctx.fillStyle = '#090d16'
+          ctx.textAlign = 'center'
+          ctx.textBaseline = 'middle'
+          ctx.fillText(String(cue.slot + 1), bx + badgeSize / 2, by + badgeSize / 2 + 0.5)
+          ctx.textAlign = 'start'
+          ctx.textBaseline = 'alphabetic'
+        } else {
+          ctx.fillStyle = color
+          ctx.beginPath()
+          ctx.arc(x, 5, 3, 0, Math.PI * 2)
+          ctx.fill()
+        }
+      }
+    }
+
     // Playhead needle
     if (duration > 0) {
       ctx.fillStyle = '#ffffff'
@@ -336,6 +412,9 @@ export function WaveformScrubber({
     duration,
     introCueSec,
     outroCueSec,
+    hotCues,
+    bpm,
+    beatgridOffsetSec,
     showCueMarkers
   ])
 

@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import {
   Activity,
   AlertCircle,
@@ -7,6 +7,7 @@ import {
   Download,
   ExternalLink,
   FolderCog,
+  Headphones,
   Keyboard,
   Loader2,
   Palette,
@@ -52,6 +53,7 @@ function getShortcutsList(): Array<{ keys: string; desc: string }> {
     { keys: 'S', desc: 'Toggle Shuffle (Random)' },
     { keys: 'R', desc: 'Cycle Repeat (Off / All / One)' },
     { keys: 'D', desc: 'Toggle Auto-Mix' },
+    { keys: '1 – 4', desc: 'Jump / Set Hot Cue 1–4 (Shift+1–4 clears)' },
     { keys: 'H', desc: 'Like / Unlike active track' },
     { keys: 'L', desc: 'Toggle Lyrics view' },
     { keys: 'I', desc: 'Track Info & Edit Metadata' },
@@ -159,6 +161,8 @@ export function SettingsView() {
   const updateState = usePlayerStore((s) => s.updateState)
   const autoDjConfig = usePlayerStore((s) => s.autoDjConfig)
   const audioSettings = usePlayerStore((s) => s.audioSettings)
+  const availableAudioOutputs = usePlayerStore((s) => s.availableAudioOutputs)
+  const isSinkIdSupported = usePlayerStore((s) => s.isSinkIdSupported)
   const appearanceSettings = usePlayerStore((s) => s.appearanceSettings)
   const librarySettings = usePlayerStore((s) => s.librarySettings)
   const analysisProgress = usePlayerStore((s) => s.analysisProgress)
@@ -175,6 +179,10 @@ export function SettingsView() {
   const openUpdateReleasePage = usePlayerStore((s) => s.openUpdateReleasePage)
   const updateAutoDjConfig = usePlayerStore((s) => s.updateAutoDjConfig)
   const updateAudioSettings = usePlayerStore((s) => s.updateAudioSettings)
+  const setOutputDevice = usePlayerStore((s) => s.setOutputDevice)
+  const setCueOutputDevice = usePlayerStore((s) => s.setCueOutputDevice)
+  const setCueVolume = usePlayerStore((s) => s.setCueVolume)
+  const refreshAudioOutputs = usePlayerStore((s) => s.refreshAudioOutputs)
   const updateAppearanceSettings = usePlayerStore((s) => s.updateAppearanceSettings)
   const updateLibrarySettings = usePlayerStore((s) => s.updateLibrarySettings)
   const pauseAnalysis = usePlayerStore((s) => s.pauseAnalysis)
@@ -194,7 +202,22 @@ export function SettingsView() {
   const partySettings = partySession?.settings ?? DEFAULT_PARTY_SETTINGS
 
   const [confirmReset, setConfirmReset] = useState(false)
+  const [refreshingOutputs, setRefreshingOutputs] = useState(false)
   const activeFolders = folders.filter((f) => f.isActive)
+
+  useEffect(() => {
+    void refreshAudioOutputs()
+  }, [refreshAudioOutputs])
+
+  const handleRefreshAudioOutputs = async () => {
+    if (refreshingOutputs) return
+    setRefreshingOutputs(true)
+    try {
+      await refreshAudioOutputs()
+    } finally {
+      setRefreshingOutputs(false)
+    }
+  }
 
   const handleScopeTypeChange = (nextType: AutoDjScope['type']) => {
     if (nextType === 'library') {
@@ -784,8 +807,112 @@ export function SettingsView() {
         <SettingsSection
           icon={<Sliders className="h-4 w-4" />}
           title="Audio Output & DSP"
-          subtitle="Master output level, loudness normalization, peak limiting, and Dual-Deck EQ reset."
+          subtitle="Audio output device routing, headphone cue (PFL), master output level, loudness normalization, peak limiting, and Dual-Deck EQ reset."
         >
+          <SettingRow
+            title="Main Audio Output Device"
+            description={
+              isSinkIdSupported
+                ? 'Choose the speakers or audio interface used for main master playback.'
+                : 'Audio output device switching (setSinkId) is not supported in this environment.'
+            }
+            control={
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  value={audioSettings.outputDeviceId}
+                  disabled={!isSinkIdSupported}
+                  onChange={(e) => void setOutputDevice(e.target.value)}
+                  aria-label="Main audio output device"
+                  className="h-8 w-56 max-w-full rounded-xl border border-white/10 bg-[#121520] px-2.5 text-xs text-slate-200 focus:border-accent/60 focus:outline-none disabled:cursor-not-allowed disabled:opacity-45"
+                >
+                  <option value="">System Default</option>
+                  {audioSettings.outputDeviceId &&
+                    !availableAudioOutputs.some(
+                      (d) => d.deviceId === audioSettings.outputDeviceId
+                    ) && (
+                      <option value={audioSettings.outputDeviceId}>
+                        Saved Device (Unavailable)
+                      </option>
+                    )}
+                  {availableAudioOutputs.map((device) => (
+                    <option key={device.deviceId} value={device.deviceId}>
+                      {device.label}
+                    </option>
+                  ))}
+                </select>
+
+                <button
+                  type="button"
+                  disabled={refreshingOutputs}
+                  onClick={() => void handleRefreshAudioOutputs()}
+                  title="Refresh detected audio output devices"
+                  className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.05] px-2.5 text-xs font-medium text-slate-200 transition-colors hover:bg-white/10 hover:text-white disabled:opacity-50"
+                >
+                  <RefreshCw
+                    className={`h-3.5 w-3.5 ${refreshingOutputs ? 'animate-spin text-accentGlow' : ''}`}
+                  />
+                  <span>Refresh</span>
+                </button>
+              </div>
+            }
+          />
+
+          <SettingRow
+            title="Headphone Cue (Pre-Fade Listen) Device"
+            description={
+              isSinkIdSupported
+                ? 'Routes PFL-cued decks in DJ Booth to a secondary audio device (e.g., USB headphones) independently of the main speakers.'
+                : 'Secondary headphone cue routing requires setSinkId support.'
+            }
+            control={
+              <select
+                value={audioSettings.cueOutputDeviceId}
+                disabled={!isSinkIdSupported}
+                onChange={(e) => void setCueOutputDevice(e.target.value)}
+                aria-label="Headphone cue output device"
+                className="h-8 w-56 max-w-full rounded-xl border border-white/10 bg-[#121520] px-2.5 text-xs text-slate-200 focus:border-accent/60 focus:outline-none disabled:cursor-not-allowed disabled:opacity-45"
+              >
+                <option value="">Disabled / None</option>
+                {audioSettings.cueOutputDeviceId &&
+                  !availableAudioOutputs.some(
+                    (d) => d.deviceId === audioSettings.cueOutputDeviceId
+                  ) && (
+                    <option value={audioSettings.cueOutputDeviceId}>
+                      Saved Cue Device (Unavailable)
+                    </option>
+                  )}
+                {availableAudioOutputs.map((device) => (
+                  <option key={device.deviceId} value={device.deviceId}>
+                    {device.label}
+                  </option>
+                ))}
+              </select>
+            }
+          />
+
+          <SettingRow
+            title="Headphone Cue Volume"
+            description="Adjust Pre-Fade Listen (PFL) cue monitoring level independently of the master volume."
+            control={
+              <div className="flex items-center gap-3">
+                <Headphones className="h-4 w-4 text-accentGlow" />
+                <input
+                  type="range"
+                  min={0}
+                  max={1}
+                  step={0.01}
+                  value={audioSettings.cueVolume}
+                  onChange={(e) => setCueVolume(Number(e.target.value))}
+                  aria-label="Headphone cue volume"
+                  className="h-1.5 w-32 accent-indigo-400"
+                />
+                <span className="w-10 text-right font-mono text-xs tabular-nums text-white">
+                  {Math.round(audioSettings.cueVolume * 100)}%
+                </span>
+              </div>
+            }
+          />
+
           <SettingRow
             title="ReplayGain Loudness Normalization"
             description="Automatically balance perceived track loudness using DSP-measured RMS gain offsets."

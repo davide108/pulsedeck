@@ -9,6 +9,7 @@ import {
   type PartyNowPlayingSnapshot,
   type PartyPlaybackSnapshot,
   type PartyQueueTrackSnapshot,
+  type PartySessionRecap,
   type PartySessionState,
   type PartySettings,
   type PartyToolStatus
@@ -20,6 +21,9 @@ interface PartyState {
   setupModalOpen: boolean
   pendingStartAfterSetup: boolean
   enlargedQrOpen: boolean
+  tvModeOpen: boolean
+  recapModalOpen: boolean
+  activeRecap: PartySessionRecap | null
   errorMessage: string | null
 
   init: () => () => void
@@ -31,6 +35,9 @@ interface PartyState {
   openSetupModal: (pendingStart?: boolean) => void
   closeSetupModal: () => void
   setEnlargedQrOpen: (open: boolean) => void
+  setTvModeOpen: (open: boolean) => void
+  openRecapModal: () => void
+  dismissRecap: () => void
   updatePartySettings: (patch: Partial<PartySettings>) => Promise<void>
   regeneratePin: () => Promise<void>
   checkTools: () => Promise<PartyToolStatus | null>
@@ -64,6 +71,7 @@ function buildPlaybackSnapshot(
         title: currentTrack.title,
         artist: currentTrack.artist,
         album: currentTrack.album,
+        artworkPath: currentTrack.artworkPath,
         duration,
         currentTime,
         isPlaying,
@@ -78,6 +86,7 @@ function buildPlaybackSnapshot(
     title: item.track.title,
     artist: item.track.artist,
     album: item.track.album,
+    artworkPath: item.track.artworkPath,
     duration: item.track.duration,
     bpm: item.track.bpm,
     camelotKey: item.track.camelotKey,
@@ -145,6 +154,8 @@ export const usePartyStore = create<PartyState>((set, get) => {
     })
   }
 
+  let lastHandledRecapSessionId: string | null = null
+
   const applySessionState = (nextState: PartySessionState) => {
     // Prune consumed IDs once main process confirms enqueuedInRenderer or removes the request
     const activeQueuedIds = new Set(
@@ -161,7 +172,30 @@ export const usePartyStore = create<PartyState>((set, get) => {
       }
     }
 
-    set({ session: nextState })
+    if (nextState.active) {
+      set({
+        session: nextState,
+        recapModalOpen: false,
+        activeRecap: nextState.lastRecap ?? null
+      })
+    } else if (
+      nextState.lastRecap &&
+      nextState.lastRecap.sessionId !== lastHandledRecapSessionId
+    ) {
+      lastHandledRecapSessionId = nextState.lastRecap.sessionId
+      set({
+        session: nextState,
+        activeRecap: nextState.lastRecap,
+        recapModalOpen: true,
+        tvModeOpen: false
+      })
+    } else {
+      set((state) => ({
+        session: nextState,
+        activeRecap: nextState.lastRecap ?? state.activeRecap,
+        tvModeOpen: false
+      }))
+    }
 
     if (nextState.active) {
       usePlayerStore.getState().reorderPartyQueueByVotes(nextState.votesByTrackId)
@@ -176,6 +210,9 @@ export const usePartyStore = create<PartyState>((set, get) => {
     setupModalOpen: false,
     pendingStartAfterSetup: false,
     enlargedQrOpen: false,
+    tvModeOpen: false,
+    recapModalOpen: false,
+    activeRecap: null,
     errorMessage: null,
 
     init: () => {
@@ -187,7 +224,7 @@ export const usePartyStore = create<PartyState>((set, get) => {
       let lastSyncedAtMs = 0
 
       const pushPlaybackSnapshot = (force = false) => {
-        if (disposed || !get().session?.active) return
+        if (disposed || (!get().session?.active && !get().tvModeOpen)) return
 
         const playerState = usePlayerStore.getState()
         const activeDeck = playerState.telemetry.decks[playerState.telemetry.activeDeckId]
@@ -246,6 +283,18 @@ export const usePartyStore = create<PartyState>((set, get) => {
           }
         })
 
+      void window.api.party
+        .isTvWindowOpen()
+        .then((open) => {
+          if (!disposed) {
+            set({ tvModeOpen: open })
+            if (open) {
+              pushPlaybackSnapshot(true)
+            }
+          }
+        })
+        .catch(() => {})
+
       const unsubParty = window.api.events.onPartyState((nextState) => {
         if (disposed) return
         const wasActive = get().session?.active ?? false
@@ -255,13 +304,63 @@ export const usePartyStore = create<PartyState>((set, get) => {
         }
       })
 
+      const unsubTvState = window.api.events.onPartyTvState((open) => {
+        if (disposed) return
+        set({ tvModeOpen: open })
+        if (open) {
+          pushPlaybackSnapshot(true)
+        }
+      })
+
+      const unsubTvCommand = window.api.events.onPartyTvCommand((cmd) => {
+        if (disposed) return
+        const player = usePlayerStore.getState()
+        if (cmd.type === 'toggle-play-pause') {
+          void player.togglePlayPause()
+        } else if (cmd.type === 'mix-next') {
+          if (player.autoDjConfig.enabled) {
+            void player.triggerManualCrossfade()
+          } else {
+            void player.skipNext()
+          }
+        } else if (cmd.type === 'seek' && Number.isFinite(cmd.timeSec)) {
+          player.seek(Math.max(0, cmd.timeSec))
+        }
+      })
+
+      const tvSpectrumBuf = new Uint8Array(1024)
+      const SPECTRUM_OUT_BARS = 56
+      const tvSpectrumOut = new Array<number>(SPECTRUM_OUT_BARS).fill(0)
+      const tvSpectrumTimer = setInterval(() => {
+        if (disposed || !get().tvModeOpen) return
+        const player = usePlayerStore.getState()
+        if (!player.isPlaying) return
+        const raw = player.getFrequencyData(tvSpectrumBuf)
+        const usableBins = Math.min(raw.length, 620)
+        for (let i = 0; i < SPECTRUM_OUT_BARS; i++) {
+          const t0 = Math.pow(i / SPECTRUM_OUT_BARS, 1.55)
+          const t1 = Math.pow((i + 1) / SPECTRUM_OUT_BARS, 1.55)
+          const start = Math.max(1, Math.floor(t0 * usableBins))
+          const end = Math.max(start + 1, Math.floor(t1 * usableBins))
+          let maxVal = 0
+          for (let b = start; b < end && b < raw.length; b++) {
+            if (raw[b] > maxVal) maxVal = raw[b]
+          }
+          tvSpectrumOut[i] = maxVal
+        }
+        window.api.party.sendTvSpectrum(tvSpectrumOut)
+      }, 45)
+
       const unsubPlayer = usePlayerStore.subscribe(() => {
         pushPlaybackSnapshot(false)
       })
 
       return () => {
         disposed = true
+        clearInterval(tvSpectrumTimer)
         unsubParty()
+        unsubTvState()
+        unsubTvCommand()
         unsubPlayer()
       }
     },
@@ -339,7 +438,7 @@ export const usePartyStore = create<PartyState>((set, get) => {
       try {
         const nextState = await window.api.party.stop()
         applySessionState(nextState)
-        set({ pendingStartAfterSetup: false, enlargedQrOpen: false })
+        set({ pendingStartAfterSetup: false, enlargedQrOpen: false, tvModeOpen: false })
       } catch (err) {
         set({
           errorMessage:
@@ -406,6 +505,35 @@ export const usePartyStore = create<PartyState>((set, get) => {
 
     setEnlargedQrOpen: (open) => {
       set({ enlargedQrOpen: open })
+    },
+
+    setTvModeOpen: (open) => {
+      if (open) {
+        void window.api.party
+          .openTvWindow()
+          .then((opened) => {
+            set({ tvModeOpen: Boolean(opened) })
+          })
+          .catch(() => {})
+      } else {
+        set({ tvModeOpen: false })
+        void window.api.party.closeTvWindow().catch(() => {})
+      }
+    },
+
+    openRecapModal: () => {
+      const recap = get().activeRecap ?? get().session?.lastRecap ?? null
+      if (!recap) return
+      lastHandledRecapSessionId = recap.sessionId
+      set({ activeRecap: recap, recapModalOpen: true })
+    },
+
+    dismissRecap: () => {
+      const current = get().activeRecap ?? get().session?.lastRecap ?? null
+      if (current) {
+        lastHandledRecapSessionId = current.sessionId
+      }
+      set({ recapModalOpen: false })
     },
 
     updatePartySettings: async (patch) => {

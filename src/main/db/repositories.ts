@@ -15,6 +15,7 @@ import {
   type AudioSettings,
   type AutoDjConfig,
   type FolderRecord,
+  type HotCueIndex,
   type LibraryFacets,
   type LibrarySettings,
   type LyricsSource,
@@ -25,6 +26,7 @@ import {
   type RepeatMode,
   type SaveLyricsInput,
   type TrackAnalysisPayload,
+  type TrackHotCue,
   type TrackLyricsRecord,
   type TrackMetadataUpdateInput,
   type TrackQueryFilter,
@@ -90,6 +92,8 @@ interface TrackRow {
   waveform_peaks: string | null
   intro_cue_sec: number | null
   outro_cue_sec: number | null
+  hot_cues: string | null
+  beatgrid_offset_sec: number | null
   analysis_status: string
   is_missing: number
   play_count: number
@@ -157,6 +161,53 @@ function parseWaveformPeaks(raw: string | null): number[] | null {
   }
 }
 
+function isValidHotCueSlot(slot: unknown): slot is HotCueIndex {
+  return typeof slot === 'number' && Number.isInteger(slot) && slot >= 0 && slot <= 3
+}
+
+function parseHotCues(raw: string | null): TrackHotCue[] {
+  if (!raw) return []
+  try {
+    const parsed = JSON.parse(raw)
+    if (!Array.isArray(parsed)) return []
+
+    const bySlot = new Map<HotCueIndex, TrackHotCue>()
+    for (const entry of parsed) {
+      if (!entry || typeof entry !== 'object') continue
+      const candidate = entry as Record<string, unknown>
+      if (!isValidHotCueSlot(candidate.slot)) continue
+      if (
+        typeof candidate.timeSec !== 'number' ||
+        !Number.isFinite(candidate.timeSec) ||
+        candidate.timeSec < 0
+      ) {
+        continue
+      }
+
+      const roundedTime = Number(candidate.timeSec.toFixed(4))
+      const label =
+        typeof candidate.label === 'string' && candidate.label.trim()
+          ? candidate.label.trim().slice(0, 64)
+          : null
+      const color =
+        typeof candidate.color === 'string' && candidate.color.trim()
+          ? candidate.color.trim().slice(0, 32)
+          : null
+
+      bySlot.set(candidate.slot, {
+        slot: candidate.slot,
+        timeSec: Object.is(roundedTime, -0) ? 0 : roundedTime,
+        label,
+        color
+      })
+    }
+
+    return Array.from(bySlot.values()).sort((a, b) => a.slot - b.slot)
+  } catch {
+    return []
+  }
+}
+
 function mapFolderRow(row: FolderRow): FolderRecord {
   const record: FolderRecord = {
     id: row.id,
@@ -199,6 +250,11 @@ function mapTrackRow(row: TrackRow): TrackRecord {
     waveformPeaks: parseWaveformPeaks(row.waveform_peaks),
     introCueSec: row.intro_cue_sec,
     outroCueSec: row.outro_cue_sec,
+    hotCues: parseHotCues(row.hot_cues),
+    beatgridOffsetSec:
+      typeof row.beatgrid_offset_sec === 'number' && Number.isFinite(row.beatgrid_offset_sec)
+        ? row.beatgrid_offset_sec
+        : null,
     analysisStatus: row.analysis_status as AnalysisStatus,
     isMissing: row.is_missing === 1,
     playCount: row.play_count,
@@ -673,7 +729,8 @@ export function createRepositories(db: Database.Database) {
                t.title, t.artist, t.album, t.album_artist, t.genre, t.year, t.track_number,
                t.duration, t.artwork_path, t.bpm, t.bpm_source, t.musical_key, t.camelot_key,
                t.key_source, t.replaygain_db, t.energy, ${waveformColumn},
-               t.intro_cue_sec, t.outro_cue_sec, t.analysis_status, t.is_missing,
+               t.intro_cue_sec, t.outro_cue_sec, t.hot_cues, t.beatgrid_offset_sec,
+               t.analysis_status, t.is_missing,
                t.play_count, t.last_played_at, t.added_at, t.metadata_edited_at, t.liked_at
         FROM tracks t
         ${joins.join('\n')}
@@ -1079,6 +1136,91 @@ export function createRepositories(db: Database.Database) {
       const nextLikedAt = shouldLike ? Date.now() : null
       db.prepare('UPDATE tracks SET liked_at = ? WHERE id = ?').run(nextLikedAt, trackId)
       return tracks.getById(trackId)
+    },
+
+    setHotCue(trackId: number, cue: TrackHotCue): TrackRecord | null {
+      const existing = db
+        .prepare('SELECT id, duration, hot_cues FROM tracks WHERE id = ?')
+        .get(trackId) as { id: number; duration: number; hot_cues: string | null } | undefined
+      if (!existing) return null
+
+      if (!isValidHotCueSlot(cue.slot)) {
+        throw new Error('Hot cue slot must be 0, 1, 2, or 3')
+      }
+      if (typeof cue.timeSec !== 'number' || !Number.isFinite(cue.timeSec)) {
+        throw new Error('Hot cue timeSec must be a finite number')
+      }
+
+      const maxDuration =
+        typeof existing.duration === 'number' &&
+        Number.isFinite(existing.duration) &&
+        existing.duration > 0
+          ? existing.duration
+          : Number.POSITIVE_INFINITY
+      const clampedTime = Number(Math.max(0, Math.min(maxDuration, cue.timeSec)).toFixed(4))
+
+      const normalizedCue: TrackHotCue = {
+        slot: cue.slot,
+        timeSec: Object.is(clampedTime, -0) ? 0 : clampedTime,
+        label:
+          typeof cue.label === 'string' && cue.label.trim() ? cue.label.trim().slice(0, 64) : null,
+        color:
+          typeof cue.color === 'string' && cue.color.trim() ? cue.color.trim().slice(0, 32) : null
+      }
+
+      const bySlot = new Map<HotCueIndex, TrackHotCue>()
+      for (const existingCue of parseHotCues(existing.hot_cues)) {
+        bySlot.set(existingCue.slot, existingCue)
+      }
+      bySlot.set(normalizedCue.slot, normalizedCue)
+
+      const nextCues = Array.from(bySlot.values()).sort((a, b) => a.slot - b.slot)
+      db.prepare('UPDATE tracks SET hot_cues = ? WHERE id = ?').run(
+        JSON.stringify(nextCues),
+        trackId
+      )
+      return tracks.getById(trackId)
+    },
+
+    clearHotCue(trackId: number, slot: HotCueIndex): TrackRecord | null {
+      const existing = db
+        .prepare('SELECT id, hot_cues FROM tracks WHERE id = ?')
+        .get(trackId) as { id: number; hot_cues: string | null } | undefined
+      if (!existing) return null
+
+      if (!isValidHotCueSlot(slot)) {
+        return tracks.getById(trackId)
+      }
+
+      const remaining = parseHotCues(existing.hot_cues).filter((cue) => cue.slot !== slot)
+      const serialized = remaining.length > 0 ? JSON.stringify(remaining) : null
+      db.prepare('UPDATE tracks SET hot_cues = ? WHERE id = ?').run(serialized, trackId)
+      return tracks.getById(trackId)
+    },
+
+    setBeatgridOffset(trackId: number, offsetSec: number | null): TrackRecord | null {
+      const existing = db
+        .prepare('SELECT id, duration FROM tracks WHERE id = ?')
+        .get(trackId) as { id: number; duration: number } | undefined
+      if (!existing) return null
+
+      let nextOffset: number | null = null
+      if (offsetSec !== null && typeof offsetSec === 'number' && Number.isFinite(offsetSec)) {
+        const maxBound = Math.max(
+          3600,
+          typeof existing.duration === 'number' &&
+            Number.isFinite(existing.duration) &&
+            existing.duration > 0
+            ? existing.duration
+            : 0
+        )
+        const clamped = Math.max(-maxBound, Math.min(maxBound, offsetSec))
+        const rounded = Number(clamped.toFixed(4))
+        nextOffset = Object.is(rounded, -0) ? 0 : rounded
+      }
+
+      db.prepare('UPDATE tracks SET beatgrid_offset_sec = ? WHERE id = ?').run(nextOffset, trackId)
+      return tracks.getById(trackId)
     }
   }
 
@@ -1345,7 +1487,19 @@ export function createRepositories(db: Database.Database) {
           typeof mergedAudio.manualCrossfadeSec === 'number' &&
           Number.isFinite(mergedAudio.manualCrossfadeSec)
             ? Math.max(0.25, Math.min(8, Number(mergedAudio.manualCrossfadeSec.toFixed(2))))
-            : DEFAULT_AUDIO_SETTINGS.manualCrossfadeSec
+            : DEFAULT_AUDIO_SETTINGS.manualCrossfadeSec,
+        outputDeviceId:
+          typeof mergedAudio.outputDeviceId === 'string'
+            ? mergedAudio.outputDeviceId.trim().slice(0, 256)
+            : DEFAULT_AUDIO_SETTINGS.outputDeviceId,
+        cueOutputDeviceId:
+          typeof mergedAudio.cueOutputDeviceId === 'string'
+            ? mergedAudio.cueOutputDeviceId.trim().slice(0, 256)
+            : DEFAULT_AUDIO_SETTINGS.cueOutputDeviceId,
+        cueVolume:
+          typeof mergedAudio.cueVolume === 'number' && Number.isFinite(mergedAudio.cueVolume)
+            ? Math.max(0, Math.min(1, Number(mergedAudio.cueVolume.toFixed(4))))
+            : DEFAULT_AUDIO_SETTINGS.cueVolume
       }
 
       const rawAppearance = parsed.appearance

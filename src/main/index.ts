@@ -13,13 +13,19 @@ import {
 import { IPC_CHANNELS } from '../shared/ipc'
 import type {
   MediaCommand,
+  PartyPlaybackSnapshot,
+  PartyTvCommand,
   ScanProgressEvent,
   UpdateState,
   WindowStateEvent
 } from '../shared/types'
 import { createDatabase } from './db/database'
 import { createRepositories, type Repositories } from './db/repositories'
-import { registerIpcHandlers, type WindowController } from './ipcHandlers'
+import {
+  registerIpcHandlers,
+  type PartyTvController,
+  type WindowController
+} from './ipcHandlers'
 import { createLyricsService } from './lyrics/lyricsService'
 import { PartyService } from './party/partyService'
 import { registerMediaProtocol, registerMediaScheme } from './protocol'
@@ -57,6 +63,8 @@ if (!gotSingleInstanceLock) {
 }
 
 let mainWindow: BrowserWindow | null = null
+let partyTvWindow: BrowserWindow | null = null
+let latestPartyPlayback: PartyPlaybackSnapshot = { nowPlaying: null, upNext: [] }
 let isMiniPlayer = false
 let restoreBounds: Rectangle | null = null
 let wasMaximizedBeforeMini = false
@@ -143,6 +151,103 @@ function sendToRenderer<T>(channel: string, payload?: T): void {
   } else {
     mainWindow.webContents.send(channel, payload)
   }
+}
+
+function sendToPartyTv<T>(channel: string, payload?: T): void {
+  if (!partyTvWindow || partyTvWindow.isDestroyed()) return
+  if (partyTvWindow.webContents.isDestroyed()) return
+  if (payload === undefined) {
+    partyTvWindow.webContents.send(channel)
+  } else {
+    partyTvWindow.webContents.send(channel, payload)
+  }
+}
+
+function closePartyTvWindow(): void {
+  if (!partyTvWindow || partyTvWindow.isDestroyed()) return
+  partyTvWindow.close()
+}
+
+function openPartyTvWindow(): boolean {
+  if (partyTvWindow && !partyTvWindow.isDestroyed()) {
+    if (partyTvWindow.isMinimized()) partyTvWindow.restore()
+    partyTvWindow.show()
+    partyTvWindow.focus()
+    return true
+  }
+
+  const displays = screen.getAllDisplays()
+  const mainDisplay =
+    mainWindow && !mainWindow.isDestroyed()
+      ? screen.getDisplayMatching(mainWindow.getBounds())
+      : screen.getPrimaryDisplay()
+  const secondaryDisplay = displays.find((d) => d.id !== mainDisplay.id) ?? mainDisplay
+  const targetArea = secondaryDisplay.workArea
+
+  const tvWidth = Math.min(1280, targetArea.width)
+  const tvHeight = Math.min(760, targetArea.height)
+  const tvX = Math.round(targetArea.x + (targetArea.width - tvWidth) / 2)
+  const tvY = Math.round(targetArea.y + (targetArea.height - tvHeight) / 2)
+
+  const iconCandidate = path.join(__dirname, '../../resources/icon.png')
+  const tvIcon = fs.existsSync(iconCandidate) ? iconCandidate : undefined
+
+  const tvWin = new BrowserWindow({
+    x: tvX,
+    y: tvY,
+    width: tvWidth,
+    height: tvHeight,
+    minWidth: 720,
+    minHeight: 480,
+    frame: true,
+    autoHideMenuBar: true,
+    ...(tvIcon ? { icon: tvIcon } : {}),
+    backgroundColor: '#090A0F',
+    show: false,
+    title: 'PulseDeck — Party TV',
+    webPreferences: {
+      preload: path.join(__dirname, '../preload/index.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      webSecurity: true,
+      sandbox: true
+    }
+  })
+
+  tvWin.setMenuBarVisibility(false)
+  tvWin.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  tvWin.webContents.on('will-navigate', (event, targetUrl) => {
+    const devUrl = process.env['ELECTRON_RENDERER_URL']
+    if (devUrl && targetUrl.startsWith(devUrl)) return
+    if (targetUrl.startsWith('file://')) return
+    event.preventDefault()
+  })
+
+  tvWin.once('ready-to-show', () => {
+    tvWin.show()
+    sendToPartyTv(IPC_CHANNELS.EVENT_PARTY_PLAYBACK, latestPartyPlayback)
+  })
+
+  tvWin.on('closed', () => {
+    if (partyTvWindow === tvWin) {
+      partyTvWindow = null
+    }
+    sendToRenderer(IPC_CHANNELS.EVENT_PARTY_TV_STATE, false)
+  })
+
+  partyTvWindow = tvWin
+
+  const rendererUrl = process.env['ELECTRON_RENDERER_URL']
+  if (rendererUrl) {
+    void tvWin.loadURL(`${rendererUrl}#party-tv`)
+  } else {
+    void tvWin.loadFile(path.join(__dirname, '../renderer/index.html'), {
+      hash: 'party-tv'
+    })
+  }
+
+  sendToRenderer(IPC_CHANNELS.EVENT_PARTY_TV_STATE, true)
+  return true
 }
 
 function emitWindowState(): void {
@@ -331,6 +436,7 @@ function createWindow(repos: Repositories): BrowserWindow {
 
   win.on('closed', () => {
     mainWindow = null
+    closePartyTvWindow()
   })
 
   const rendererUrl = process.env['ELECTRON_RENDERER_URL']
@@ -408,9 +514,30 @@ if (gotSingleInstanceLock) {
       artworkCache,
       onStateChanged: (partyState) => {
         sendToRenderer(IPC_CHANNELS.EVENT_PARTY_STATE, partyState)
+        sendToPartyTv(IPC_CHANNELS.EVENT_PARTY_STATE, partyState)
+        if (!partyState.active) {
+          closePartyTvWindow()
+        }
       },
       onTracksChanged: emitTracksChanged
     })
+
+    const partyTvController: PartyTvController = {
+      openTvWindow: () => openPartyTvWindow(),
+      closeTvWindow: () => closePartyTvWindow(),
+      isTvWindowOpen: () => Boolean(partyTvWindow && !partyTvWindow.isDestroyed()),
+      forwardPlayback: (snapshot: PartyPlaybackSnapshot) => {
+        latestPartyPlayback = snapshot
+        sendToPartyTv(IPC_CHANNELS.EVENT_PARTY_PLAYBACK, snapshot)
+      },
+      getLatestPlayback: () => latestPartyPlayback,
+      forwardSpectrum: (bins: number[]) => {
+        sendToPartyTv(IPC_CHANNELS.EVENT_PARTY_SPECTRUM, bins)
+      },
+      forwardCommandToMain: (command: PartyTvCommand) => {
+        sendToRenderer(IPC_CHANNELS.EVENT_PARTY_TV_COMMAND, command)
+      }
+    }
 
     const windowController: WindowController = {
       minimize: () => {
@@ -508,6 +635,7 @@ if (gotSingleInstanceLock) {
       partyService,
       getMainWindow: () => mainWindow,
       windowController,
+      partyTvController,
       emitTracksChanged,
       scheduleTracksChanged
     })
@@ -550,6 +678,7 @@ if (gotSingleInstanceLock) {
         clearTimeout(tracksChangedTimer)
         tracksChangedTimer = null
       }
+      closePartyTvWindow()
       await partyService.shutdown()
       await watcher.closeAll()
       try {

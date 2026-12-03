@@ -496,7 +496,10 @@ describe('database & repositories', () => {
         replayGainEnabled: false,
         limiterEnabled: false,
         seekStepSec: 10,
-        manualCrossfadeSec: 2.5
+        manualCrossfadeSec: 2.5,
+        outputDeviceId: 'main-out-1',
+        cueOutputDeviceId: 'cue-out-2',
+        cueVolume: 0.7
       })
       repos.settings.set('appearance', {
         dynamicThemeEnabled: false,
@@ -520,7 +523,10 @@ describe('database & repositories', () => {
         replayGainEnabled: false,
         limiterEnabled: false,
         seekStepSec: 10,
-        manualCrossfadeSec: 2.5
+        manualCrossfadeSec: 2.5,
+        outputDeviceId: 'main-out-1',
+        cueOutputDeviceId: 'cue-out-2',
+        cueVolume: 0.7
       })
       expect(reloaded.appearance).toEqual({
         dynamicThemeEnabled: false,

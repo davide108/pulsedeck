@@ -1,6 +1,7 @@
 import type {
   AppSettings,
   FolderRecord,
+  HotCueIndex,
   LibraryFacets,
   LyricsFetchOptions,
   MediaCommand,
@@ -10,12 +11,14 @@ import type {
   PartySessionState,
   PartySettings,
   PartyToolStatus,
+  PartyTvCommand,
   PlayHistoryInput,
   PlayHistoryRecord,
   PlaylistRecord,
   SaveLyricsInput,
   ScanProgressEvent,
   TrackAnalysisPayload,
+  TrackHotCue,
   TrackLyricsRecord,
   TrackMetadataUpdateInput,
   TrackQueryFilter,
@@ -44,6 +47,9 @@ export const IPC_CHANNELS = {
   TRACKS_INSPECT_FILE: 'tracks:inspectFile',
   TRACKS_PICK_ARTWORK: 'tracks:pickArtwork',
   TRACKS_TOGGLE_LIKE: 'tracks:toggleLike',
+  TRACKS_SET_HOT_CUE: 'tracks:setHotCue',
+  TRACKS_CLEAR_HOT_CUE: 'tracks:clearHotCue',
+  TRACKS_SET_BEATGRID_OFFSET: 'tracks:setBeatgridOffset',
 
   LYRICS_GET_FOR_TRACK: 'lyrics:getForTrack',
   LYRICS_SAVE: 'lyrics:save',
@@ -87,13 +93,23 @@ export const IPC_CHANNELS = {
   PARTY_CLEAR_REQUESTS: 'party:clear-requests',
   PARTY_CLEAN_DOWNLOADS: 'party:clean-downloads',
   PARTY_SYNC_PLAYBACK: 'party:sync-playback',
+  PARTY_TV_OPEN: 'party:tv-open',
+  PARTY_TV_CLOSE: 'party:tv-close',
+  PARTY_TV_IS_OPEN: 'party:tv-is-open',
+  PARTY_GET_PLAYBACK: 'party:get-playback',
+  PARTY_TV_SPECTRUM: 'party:tv-spectrum',
+  PARTY_TV_COMMAND: 'party:tv-command',
 
   EVENT_SCAN_PROGRESS: 'library:scanProgress',
   EVENT_TRACKS_CHANGED: 'library:tracksChanged',
   EVENT_MEDIA_COMMAND: 'media:command',
   EVENT_WINDOW_STATE_CHANGED: 'window:stateChanged',
   EVENT_UPDATE_STATE: 'updater:stateChanged',
-  EVENT_PARTY_STATE: 'event:party-state'
+  EVENT_PARTY_STATE: 'event:party-state',
+  EVENT_PARTY_TV_STATE: 'event:party-tv-state',
+  EVENT_PARTY_PLAYBACK: 'event:party-playback',
+  EVENT_PARTY_SPECTRUM: 'event:party-spectrum',
+  EVENT_PARTY_TV_COMMAND: 'event:party-tv-command'
 } as const
 
 export type IpcChannel = (typeof IPC_CHANNELS)[keyof typeof IPC_CHANNELS]
@@ -120,6 +136,9 @@ export interface IpcApi {
     inspectFile: (trackId: number) => Promise<TrackTechnicalInfo | null>
     pickArtwork: (trackId: number) => Promise<TrackRecord | null>
     toggleLike: (trackId: number, liked?: boolean) => Promise<TrackRecord | null>
+    setHotCue: (trackId: number, cue: TrackHotCue) => Promise<TrackRecord | null>
+    clearHotCue: (trackId: number, slot: HotCueIndex) => Promise<TrackRecord | null>
+    setBeatgridOffset: (trackId: number, offsetSec: number | null) => Promise<TrackRecord | null>
   }
   lyrics: {
     getForTrack: (trackId: number, options?: LyricsFetchOptions) => Promise<TrackLyricsRecord | null>
@@ -174,6 +193,12 @@ export interface IpcApi {
     clearRequests: (scope: PartyClearScope) => Promise<PartySessionState>
     cleanDownloads: () => Promise<PartySessionState>
     syncPlayback: (snapshot: PartyPlaybackSnapshot) => void
+    openTvWindow: () => Promise<boolean>
+    closeTvWindow: () => Promise<void>
+    isTvWindowOpen: () => Promise<boolean>
+    getPlaybackSnapshot: () => Promise<PartyPlaybackSnapshot>
+    sendTvSpectrum: (bins: number[]) => void
+    sendTvCommand: (command: PartyTvCommand) => void
   }
   events: {
     onScanProgress: (callback: (event: ScanProgressEvent) => void) => () => void
@@ -182,5 +207,9 @@ export interface IpcApi {
     onWindowStateChanged: (callback: (state: WindowStateEvent) => void) => () => void
     onUpdateState: (callback: (state: UpdateState) => void) => () => void
     onPartyState: (callback: (state: PartySessionState) => void) => () => void
+    onPartyTvState: (callback: (open: boolean) => void) => () => void
+    onPartyPlayback: (callback: (snapshot: PartyPlaybackSnapshot) => void) => () => void
+    onPartySpectrum: (callback: (bins: number[]) => void) => () => void
+    onPartyTvCommand: (callback: (command: PartyTvCommand) => void) => () => void
   }
 }

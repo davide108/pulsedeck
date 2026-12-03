@@ -47,6 +47,8 @@ function makeTrack(overrides: Partial<TrackRecord> & { id: number }): TrackRecor
     waveformPeaks: [0.5, 0.7, 0.8],
     introCueSec: 8,
     outroCueSec: 280,
+    hotCues: [],
+    beatgridOffsetSec: null,
     analysisStatus: 'done',
     isMissing: false,
     playCount: 0,

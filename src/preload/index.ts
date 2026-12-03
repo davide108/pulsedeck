@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import { IPC_CHANNELS, type IpcApi } from '../shared/ipc'
 import type {
   AppSettings,
+  HotCueIndex,
   LyricsFetchOptions,
   MediaCommand,
   PartyClearScope,
@@ -9,10 +10,12 @@ import type {
   PartyPlaybackSnapshot,
   PartySessionState,
   PartySettings,
+  PartyTvCommand,
   PlayHistoryInput,
   SaveLyricsInput,
   ScanProgressEvent,
   TrackAnalysisPayload,
+  TrackHotCue,
   TrackMetadataUpdateInput,
   TrackQueryFilter,
   UpdateState,
@@ -51,7 +54,13 @@ const api: IpcApi = {
     pickArtwork: (trackId: number) =>
       ipcRenderer.invoke(IPC_CHANNELS.TRACKS_PICK_ARTWORK, trackId),
     toggleLike: (trackId: number, liked?: boolean) =>
-      ipcRenderer.invoke(IPC_CHANNELS.TRACKS_TOGGLE_LIKE, trackId, liked)
+      ipcRenderer.invoke(IPC_CHANNELS.TRACKS_TOGGLE_LIKE, trackId, liked),
+    setHotCue: (trackId: number, cue: TrackHotCue) =>
+      ipcRenderer.invoke(IPC_CHANNELS.TRACKS_SET_HOT_CUE, trackId, cue),
+    clearHotCue: (trackId: number, slot: HotCueIndex) =>
+      ipcRenderer.invoke(IPC_CHANNELS.TRACKS_CLEAR_HOT_CUE, trackId, slot),
+    setBeatgridOffset: (trackId: number, offsetSec: number | null) =>
+      ipcRenderer.invoke(IPC_CHANNELS.TRACKS_SET_BEATGRID_OFFSET, trackId, offsetSec)
   },
 
   lyrics: {
@@ -123,6 +132,16 @@ const api: IpcApi = {
     cleanDownloads: () => ipcRenderer.invoke(IPC_CHANNELS.PARTY_CLEAN_DOWNLOADS),
     syncPlayback: (snapshot: PartyPlaybackSnapshot) => {
       ipcRenderer.send(IPC_CHANNELS.PARTY_SYNC_PLAYBACK, snapshot)
+    },
+    openTvWindow: () => ipcRenderer.invoke(IPC_CHANNELS.PARTY_TV_OPEN),
+    closeTvWindow: () => ipcRenderer.invoke(IPC_CHANNELS.PARTY_TV_CLOSE),
+    isTvWindowOpen: () => ipcRenderer.invoke(IPC_CHANNELS.PARTY_TV_IS_OPEN),
+    getPlaybackSnapshot: () => ipcRenderer.invoke(IPC_CHANNELS.PARTY_GET_PLAYBACK),
+    sendTvSpectrum: (bins: number[]) => {
+      ipcRenderer.send(IPC_CHANNELS.PARTY_TV_SPECTRUM, bins)
+    },
+    sendTvCommand: (command: PartyTvCommand) => {
+      ipcRenderer.send(IPC_CHANNELS.PARTY_TV_COMMAND, command)
     }
   },
 
@@ -184,6 +203,46 @@ const api: IpcApi = {
       ipcRenderer.on(IPC_CHANNELS.EVENT_PARTY_STATE, listener)
       return () => {
         ipcRenderer.removeListener(IPC_CHANNELS.EVENT_PARTY_STATE, listener)
+      }
+    },
+
+    onPartyTvState: (callback: (open: boolean) => void) => {
+      const listener = (_event: IpcRendererEvent, open: boolean): void => {
+        callback(open)
+      }
+      ipcRenderer.on(IPC_CHANNELS.EVENT_PARTY_TV_STATE, listener)
+      return () => {
+        ipcRenderer.removeListener(IPC_CHANNELS.EVENT_PARTY_TV_STATE, listener)
+      }
+    },
+
+    onPartyPlayback: (callback: (snapshot: PartyPlaybackSnapshot) => void) => {
+      const listener = (_event: IpcRendererEvent, snapshot: PartyPlaybackSnapshot): void => {
+        callback(snapshot)
+      }
+      ipcRenderer.on(IPC_CHANNELS.EVENT_PARTY_PLAYBACK, listener)
+      return () => {
+        ipcRenderer.removeListener(IPC_CHANNELS.EVENT_PARTY_PLAYBACK, listener)
+      }
+    },
+
+    onPartySpectrum: (callback: (bins: number[]) => void) => {
+      const listener = (_event: IpcRendererEvent, bins: number[]): void => {
+        callback(bins)
+      }
+      ipcRenderer.on(IPC_CHANNELS.EVENT_PARTY_SPECTRUM, listener)
+      return () => {
+        ipcRenderer.removeListener(IPC_CHANNELS.EVENT_PARTY_SPECTRUM, listener)
+      }
+    },
+
+    onPartyTvCommand: (callback: (command: PartyTvCommand) => void) => {
+      const listener = (_event: IpcRendererEvent, command: PartyTvCommand): void => {
+        callback(command)
+      }
+      ipcRenderer.on(IPC_CHANNELS.EVENT_PARTY_TV_COMMAND, listener)
+      return () => {
+        ipcRenderer.removeListener(IPC_CHANNELS.EVENT_PARTY_TV_COMMAND, listener)
       }
     }
   }

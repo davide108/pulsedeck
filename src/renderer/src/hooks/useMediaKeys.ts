@@ -1,5 +1,7 @@
 import { useEffect } from 'react'
+import type { HotCueIndex } from '@shared/types'
 import { useLibraryStore } from '@/store/useLibraryStore'
+import { usePartyStore } from '@/store/usePartyStore'
 import { usePlayerStore } from '@/store/usePlayerStore'
 import { getArtworkUrl } from '@/utils/format'
 
@@ -133,13 +135,23 @@ export function useMediaKeys(): void {
     const handleKeyDown = (e: KeyboardEvent) => {
       const editable = isEditableElement(e.target)
       const player = usePlayerStore.getState()
+      const library = useLibraryStore.getState()
+      const party = usePartyStore.getState()
+
+      const hasPartyModal =
+        (party.recapModalOpen && party.activeRecap !== null) ||
+        party.setupModalOpen ||
+        party.enlargedQrOpen
 
       if (e.key === 'Escape') {
         if (editable && e.target instanceof HTMLElement) {
           e.target.blur()
           return
         }
-        const library = useLibraryStore.getState()
+        // Let active Party modals handle Escape without closing underlying views
+        if (hasPartyModal) {
+          return
+        }
         if (library.editingTrack) {
           e.preventDefault()
           library.closeTrackInfo()
@@ -154,6 +166,9 @@ export function useMediaKeys(): void {
 
       if (editable) return
 
+      // Block global shortcuts while a modal dialog is open
+      if (library.editingTrack || hasPartyModal) return
+
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
         e.preventDefault()
         focusLibrarySearch()
@@ -163,7 +178,7 @@ export function useMediaKeys(): void {
       if ((e.ctrlKey || e.metaKey) && e.key === ',') {
         e.preventDefault()
         player.setNowPlayingOpen(false)
-        useLibraryStore.getState().setView('settings')
+        library.setView('settings')
         return
       }
 
@@ -202,6 +217,21 @@ export function useMediaKeys(): void {
         case 'ArrowDown': {
           e.preventDefault()
           player.setVolume(Math.max(0, player.volume - 0.05))
+          break
+        }
+        case 'Digit1':
+        case 'Digit2':
+        case 'Digit3':
+        case 'Digit4': {
+          const slot = (Number(e.code.slice(5)) - 1) as HotCueIndex
+          if (activeDeck.track) {
+            e.preventDefault()
+            if (e.shiftKey) {
+              void player.clearDeckHotCue(player.telemetry.activeDeckId, slot)
+            } else {
+              void player.jumpDeckHotCue(player.telemetry.activeDeckId, slot)
+            }
+          }
           break
         }
         default: {

@@ -21,6 +21,40 @@ export {
   mapFilterValueToBiquad
 }
 
+type SinkAudioContext = AudioContext & {
+  sinkId?: string
+  setSinkId?: (sinkId: string) => Promise<void>
+}
+
+type SinkAudioElement = HTMLAudioElement & {
+  sinkId?: string
+  setSinkId?: (sinkId: string) => Promise<void>
+}
+
+function isMainSinkIdSupported(): boolean {
+  return (
+    typeof AudioContext !== 'undefined' &&
+    typeof (AudioContext.prototype as SinkAudioContext | undefined)?.setSinkId === 'function'
+  )
+}
+
+function isCueSinkIdSupported(): boolean {
+  return (
+    typeof HTMLMediaElement !== 'undefined' &&
+    typeof (HTMLMediaElement.prototype as SinkAudioElement | undefined)?.setSinkId === 'function'
+  )
+}
+
+export function isAudioSinkIdSupported(): boolean {
+  return isMainSinkIdSupported() || isCueSinkIdSupported()
+}
+
+function isDeviceNotFoundError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false
+  const name = 'name' in err ? String((err as { name?: unknown }).name ?? '') : ''
+  return name === 'NotFoundError' || name === 'OverconstrainedError'
+}
+
 export interface CrossfadeOptions {
   style: MixStyle
   durationSec: number
@@ -72,6 +106,7 @@ interface InternalDeckState {
   loopBeats: LoopBeats
   loopStartSec: number | null
   loopEndSec: number | null
+  pflEnabled: boolean
   lowEq: BiquadFilterNode
   midEq: BiquadFilterNode
   highEq: BiquadFilterNode
@@ -79,6 +114,7 @@ interface InternalDeckState {
   normGain: GainNode
   channelGainNode: GainNode
   crossfadeGain: GainNode
+  pflGain: GainNode
   loadController: AbortController | null
   loadSeq: number
 }
@@ -214,6 +250,9 @@ export class DualDeckEngine {
   private masterGain: GainNode | null = null
   private limiter: DynamicsCompressorNode | null = null
   private analyser: AnalyserNode | null = null
+  private cueMasterGain: GainNode | null = null
+  private cueStreamDest: MediaStreamAudioDestinationNode | null = null
+  private cueAudioEl: SinkAudioElement | null = null
   private decks: Record<DeckId, InternalDeckState> | null = null
 
   private activeDeckId: DeckId = 'A'
@@ -222,6 +261,11 @@ export class DualDeckEngine {
   private muted = false
   private replayGainEnabled = true
   private limiterEnabled = true
+  private outputDeviceId = ''
+  private cueOutputDeviceId = ''
+  private cueVolume = 0.85
+  private deckPfl: Record<DeckId, boolean> = { A: false, B: false }
+  private cueSyncSeq = 0
   private disposed = false
   private transition: ActiveTransitionState | null = null
   private frequencyScratch: Uint8Array | null = null
@@ -318,6 +362,16 @@ export class DualDeckEngine {
     limiter.connect(analyser)
     analyser.connect(ctx.destination)
 
+    const cueMasterGain = ctx.createGain()
+    cueMasterGain.gain.setValueAtTime(this.cueVolume, ctx.currentTime)
+    const cueStreamDest =
+      typeof ctx.createMediaStreamDestination === 'function'
+        ? ctx.createMediaStreamDestination()
+        : null
+    if (cueStreamDest) {
+      cueMasterGain.connect(cueStreamDest)
+    }
+
     const createDeck = (deckId: DeckId, initialGain: number): InternalDeckState => {
       const lowEq = ctx.createBiquadFilter()
       lowEq.type = 'lowshelf'
@@ -349,6 +403,10 @@ export class DualDeckEngine {
       const crossfadeGain = ctx.createGain()
       crossfadeGain.gain.setValueAtTime(initialGain, ctx.currentTime)
 
+      const pflEnabled = this.deckPfl[deckId]
+      const pflGain = ctx.createGain()
+      pflGain.gain.setValueAtTime(pflEnabled ? 1 : 0, ctx.currentTime)
+
       lowEq.connect(midEq)
       midEq.connect(highEq)
       highEq.connect(colorFilter)
@@ -356,6 +414,9 @@ export class DualDeckEngine {
       normGain.connect(channelGainNode)
       channelGainNode.connect(crossfadeGain)
       crossfadeGain.connect(masterGain)
+      // Pre-Fade Listen (PFL) tap: post-EQ, post-filter, post-ReplayGain, pre-fader & pre-crossfader
+      normGain.connect(pflGain)
+      pflGain.connect(cueMasterGain)
 
       return {
         deckId,
@@ -379,6 +440,7 @@ export class DualDeckEngine {
         loopBeats: 8,
         loopStartSec: null,
         loopEndSec: null,
+        pflEnabled,
         lowEq,
         midEq,
         highEq,
@@ -386,6 +448,7 @@ export class DualDeckEngine {
         normGain,
         channelGainNode,
         crossfadeGain,
+        pflGain,
         loadController: null,
         loadSeq: 0
       }
@@ -401,8 +464,17 @@ export class DualDeckEngine {
     this.masterGain = masterGain
     this.limiter = limiter
     this.analyser = analyser
+    this.cueMasterGain = cueMasterGain
+    this.cueStreamDest = cueStreamDest
     this.decks = decks
     this.frequencyScratch = new Uint8Array(analyser.frequencyBinCount)
+
+    if (this.outputDeviceId) {
+      void this.applyMainOutputDevice(ctx, this.outputDeviceId)
+    }
+    if (this.cueOutputDeviceId && (this.deckPfl.A || this.deckPfl.B)) {
+      void this.syncCueAudioElement()
+    }
 
     return { ctx, decks, masterGain, analyser }
   }
@@ -412,7 +484,130 @@ export class DualDeckEngine {
     if (ctx.state === 'suspended') {
       await ctx.resume()
     }
+    if (this.cueOutputDeviceId && (this.deckPfl.A || this.deckPfl.B)) {
+      void this.syncCueAudioElement()
+    }
     return ctx
+  }
+
+  private async applyMainOutputDevice(
+    ctx: AudioContext,
+    targetDeviceId: string,
+    fallbackDeviceId = ''
+  ): Promise<boolean> {
+    const sinkCtx = ctx as SinkAudioContext
+    if (typeof sinkCtx.setSinkId !== 'function') {
+      if (targetDeviceId === '') {
+        this.outputDeviceId = ''
+        return true
+      }
+      this.outputDeviceId = fallbackDeviceId
+      return false
+    }
+    try {
+      await sinkCtx.setSinkId(targetDeviceId)
+      this.outputDeviceId = targetDeviceId
+      return true
+    } catch (err) {
+      if (isDeviceNotFoundError(err) && targetDeviceId !== '') {
+        this.outputDeviceId = ''
+        try {
+          await sinkCtx.setSinkId('')
+        } catch {
+          // Ignore fallback sink errors
+        }
+      } else {
+        this.outputDeviceId = fallbackDeviceId
+      }
+      return false
+    }
+  }
+
+  private detachCueAudioElement(): void {
+    if (!this.cueAudioEl) return
+    try {
+      this.cueAudioEl.pause()
+    } catch {
+      // Ignore pause errors
+    }
+    try {
+      this.cueAudioEl.srcObject = null
+    } catch {
+      // Ignore detach errors
+    }
+  }
+
+  private async syncCueAudioElement(fallbackDeviceId = ''): Promise<boolean> {
+    const seq = ++this.cueSyncSeq
+    const anyPflActive = this.deckPfl.A || this.deckPfl.B
+    const shouldRun =
+      !this.disposed &&
+      anyPflActive &&
+      this.cueOutputDeviceId.length > 0 &&
+      this.cueStreamDest !== null
+
+    if (!shouldRun) {
+      this.detachCueAudioElement()
+      return !anyPflActive || this.cueOutputDeviceId.length === 0
+    }
+
+    if (!this.cueAudioEl) {
+      const el =
+        typeof document !== 'undefined' && typeof document.createElement === 'function'
+          ? (document.createElement('audio') as SinkAudioElement)
+          : typeof Audio !== 'undefined'
+            ? (new Audio() as SinkAudioElement)
+            : null
+      if (!el) {
+        this.cueOutputDeviceId = fallbackDeviceId
+        return false
+      }
+      el.muted = false
+      el.volume = 1
+      this.cueAudioEl = el
+    }
+
+    const audioEl = this.cueAudioEl
+    if (typeof audioEl.setSinkId !== 'function') {
+      this.cueOutputDeviceId = fallbackDeviceId
+      this.detachCueAudioElement()
+      return false
+    }
+
+    const targetSinkId = this.cueOutputDeviceId
+    if (audioEl.srcObject !== this.cueStreamDest!.stream) {
+      audioEl.srcObject = this.cueStreamDest!.stream
+    }
+
+    if (audioEl.sinkId !== targetSinkId) {
+      try {
+        await audioEl.setSinkId(targetSinkId)
+      } catch (err) {
+        if (seq !== this.cueSyncSeq || this.disposed) return false
+        if (isDeviceNotFoundError(err)) {
+          this.cueOutputDeviceId = ''
+          this.detachCueAudioElement()
+        } else {
+          this.cueOutputDeviceId = fallbackDeviceId
+          if (!fallbackDeviceId || audioEl.sinkId !== fallbackDeviceId) {
+            this.detachCueAudioElement()
+          }
+        }
+        return false
+      }
+    }
+
+    if (seq !== this.cueSyncSeq || this.disposed) return false
+
+    if (audioEl.paused) {
+      try {
+        await audioEl.play()
+      } catch {
+        // Ignore autoplay / transient play errors
+      }
+    }
+
+    return seq === this.cueSyncSeq && !this.disposed
   }
 
   private stopAndDisconnectSource(deck: InternalDeckState): void {
@@ -1482,6 +1677,96 @@ export class DualDeckEngine {
     this.limiter.ratio.setTargetAtTime(enabled ? 12 : 1, now, 0.015)
   }
 
+  isSinkIdSupported(): boolean {
+    if (this.ctx && typeof (this.ctx as SinkAudioContext).setSinkId === 'function') {
+      return true
+    }
+    if (this.cueAudioEl && typeof this.cueAudioEl.setSinkId === 'function') {
+      return true
+    }
+    return isAudioSinkIdSupported()
+  }
+
+  getOutputDeviceId(): string {
+    return this.outputDeviceId
+  }
+
+  getCueOutputDeviceId(): string {
+    return this.cueOutputDeviceId
+  }
+
+  getCueVolume(): number {
+    return this.cueVolume
+  }
+
+  async setOutputDevice(deviceId: string): Promise<boolean> {
+    if (this.disposed) return false
+    const prevId = this.outputDeviceId
+    const nextId = typeof deviceId === 'string' ? deviceId.trim() : ''
+
+    if (!this.ctx) {
+      if (nextId === '') {
+        this.outputDeviceId = ''
+        return true
+      }
+      if (!isMainSinkIdSupported()) {
+        this.outputDeviceId = prevId
+        return false
+      }
+      this.outputDeviceId = nextId
+      return true
+    }
+
+    this.outputDeviceId = nextId
+    return this.applyMainOutputDevice(this.ctx, nextId, prevId)
+  }
+
+  setDeckPfl(deckId: DeckId, enabled: boolean): void {
+    if (this.disposed) return
+    const nextEnabled = Boolean(enabled)
+    this.deckPfl[deckId] = nextEnabled
+
+    if (this.decks && this.ctx) {
+      const deck = this.decks[deckId]
+      deck.pflEnabled = nextEnabled
+      deck.pflGain.gain.setTargetAtTime(nextEnabled ? 1 : 0, this.ctx.currentTime, 0.012)
+      void this.syncCueAudioElement()
+    }
+  }
+
+  async setCueOutputDevice(deviceId: string): Promise<boolean> {
+    if (this.disposed) return false
+    const prevId = this.cueOutputDeviceId
+    const nextId = typeof deviceId === 'string' ? deviceId.trim() : ''
+
+    if (nextId === '') {
+      this.cueOutputDeviceId = ''
+      await this.syncCueAudioElement('')
+      return true
+    }
+
+    if (this.cueStreamDest && (this.deckPfl.A || this.deckPfl.B)) {
+      this.cueOutputDeviceId = nextId
+      return this.syncCueAudioElement(prevId)
+    }
+
+    if (!isCueSinkIdSupported()) {
+      this.cueOutputDeviceId = prevId
+      return false
+    }
+
+    this.cueOutputDeviceId = nextId
+    return true
+  }
+
+  setCueVolume(volume: number): void {
+    const clamped = clamp(Number.isFinite(volume) ? volume : 0.85, 0, 1)
+    this.cueVolume = clamped
+    if (this.ctx && this.cueMasterGain) {
+      this.cueMasterGain.gain.setTargetAtTime(clamped, this.ctx.currentTime, 0.015)
+    }
+  }
+
   getActiveDeckId(): DeckId {
     return this.activeDeckId
   }
@@ -1542,7 +1827,8 @@ export class DualDeckEngine {
         loopEnabled: false,
         loopBeats: 8,
         loopStartSec: null,
-        loopEndSec: null
+        loopEndSec: null,
+        pflEnabled: this.deckPfl[deckId]
       })
       return {
         activeDeckId: this.activeDeckId,
@@ -1628,7 +1914,8 @@ export class DualDeckEngine {
         loopEnabled: deck.loopEnabled,
         loopBeats: deck.loopBeats,
         loopStartSec: deck.loopStartSec !== null ? Number(deck.loopStartSec.toFixed(3)) : null,
-        loopEndSec: deck.loopEndSec !== null ? Number(deck.loopEndSec.toFixed(3)) : null
+        loopEndSec: deck.loopEndSec !== null ? Number(deck.loopEndSec.toFixed(3)) : null,
+        pflEnabled: deck.pflEnabled
       }
     }
 
@@ -1685,22 +1972,30 @@ export class DualDeckEngine {
           deck.normGain.disconnect()
           deck.channelGainNode.disconnect()
           deck.crossfadeGain.disconnect()
+          deck.pflGain.disconnect()
         } catch {
           // Ignore disconnect errors
         }
       }
       this.decks = null
     }
+    this.cueSyncSeq++
+    this.detachCueAudioElement()
+    this.cueAudioEl = null
     try {
       this.masterGain?.disconnect()
       this.limiter?.disconnect()
       this.analyser?.disconnect()
+      this.cueMasterGain?.disconnect()
+      this.cueStreamDest?.disconnect()
     } catch {
       // Ignore disconnect errors
     }
     this.masterGain = null
     this.limiter = null
     this.analyser = null
+    this.cueMasterGain = null
+    this.cueStreamDest = null
     if (this.ctx) {
       void this.ctx.close().catch(() => {})
       this.ctx = null

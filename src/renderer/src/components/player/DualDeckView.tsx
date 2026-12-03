@@ -5,6 +5,8 @@ import {
   Crosshair,
   Disc3,
   Gauge,
+  Grid3X3,
+  Headphones,
   Link2,
   Minus,
   Pause,
@@ -15,10 +17,20 @@ import {
   Shuffle,
   Sliders,
   Sparkles,
-  Volume2
+  Tv,
+  Volume2,
+  X
 } from 'lucide-react'
 import { getCamelotCompatibility } from '@shared/camelot'
-import type { DeckEqState, DeckId, DeckTelemetry, MixStyle, TrackRecord } from '@shared/types'
+import {
+  DEFAULT_HOT_CUE_COLORS,
+  type DeckEqState,
+  type DeckId,
+  type DeckTelemetry,
+  type HotCueIndex,
+  type MixStyle,
+  type TrackRecord
+} from '@shared/types'
 import { ArtworkCover } from '@/components/common/ArtworkCover'
 import { EnergyMeter } from '@/components/common/EnergyMeter'
 import { KeyBadge } from '@/components/common/KeyBadge'
@@ -37,7 +49,9 @@ const MIX_STYLES: Array<{ id: MixStyle; label: string; hint: string }> = [
 
 const BAR_OPTIONS: Array<4 | 8 | 16> = [4, 8, 16]
 const LOOP_BEAT_OPTIONS: Array<4 | 8 | 16> = [4, 8, 16]
+const HOT_CUE_SLOTS: HotCueIndex[] = [0, 1, 2, 3]
 const PITCH_NUDGE_STEP = 0.005
+const BEATGRID_NUDGE_STEP_SEC = 0.01
 
 function EqMeterBand({
   label,
@@ -157,6 +171,12 @@ interface DeckCardProps {
   onSyncBpm: () => void
   onSetCuePoint: () => void
   onJumpToCue: () => void
+  onJumpHotCue: (slot: HotCueIndex) => void
+  onClearHotCue: (slot: HotCueIndex) => void
+  onAlignBeatgrid: () => void
+  onNudgeBeatgrid: (deltaSec: number) => void
+  onResetBeatgrid: () => void
+  onTogglePfl: () => void
   onToggleLoop: () => void
   onSetLoopBeats: (beats: 4 | 8 | 16) => void
   onEqChange: (band: keyof DeckEqState, db: number) => void
@@ -180,6 +200,12 @@ function DeckCard({
   onSyncBpm,
   onSetCuePoint,
   onJumpToCue,
+  onJumpHotCue,
+  onClearHotCue,
+  onAlignBeatgrid,
+  onNudgeBeatgrid,
+  onResetBeatgrid,
+  onTogglePfl,
   onToggleLoop,
   onSetLoopBeats,
   onEqChange,
@@ -404,6 +430,25 @@ function DeckCard({
         </div>
 
         <div className="flex items-center gap-1.5 font-mono text-[10px] tabular-nums">
+          <button
+            type="button"
+            onClick={onTogglePfl}
+            aria-pressed={deck.pflEnabled}
+            aria-label={`Headphone Cue (PFL) Deck ${deck.deckId}`}
+            title={
+              deck.pflEnabled
+                ? `Headphone Cue (PFL) ON for Deck ${deck.deckId} — click to disable`
+                : `Headphone Cue (PFL) OFF — click to preview Deck ${deck.deckId} in headphones`
+            }
+            className={`inline-flex h-5 items-center gap-1 rounded-md border px-1.5 font-mono text-[10px] font-bold transition-all ${
+              deck.pflEnabled
+                ? 'border-amber-400/75 bg-amber-400/25 text-amber-200 shadow-[0_0_10px_rgba(251,191,36,0.45)]'
+                : 'border-white/10 bg-white/[0.04] text-slate-400 hover:border-cyan-400/40 hover:text-cyan-200'
+            }`}
+          >
+            <Headphones className="h-3 w-3 shrink-0" />
+            <span>PFL</span>
+          </button>
           <span className="text-slate-400">
             Out{' '}
             <strong className="text-slate-200">
@@ -472,6 +517,9 @@ function DeckCard({
             currentTime={deck.currentTime}
             introCueSec={track?.introCueSec}
             outroCueSec={track?.outroCueSec}
+            hotCues={track?.hotCues}
+            bpm={track?.bpm}
+            beatgridOffsetSec={track?.beatgridOffsetSec}
             showCueMarkers={showCueMarkers}
             interactive={Boolean(track)}
             onSeek={onSeek}
@@ -607,6 +655,89 @@ function DeckCard({
         </button>
       </div>
 
+      {/* Hot Cues (1–4) Pads */}
+      <div className="mt-1.5 grid grid-cols-4 gap-1.5">
+        {HOT_CUE_SLOTS.map((slot) => {
+          const cue = (track?.hotCues ?? []).find((c) => c.slot === slot) ?? null
+          const color = cue?.color || DEFAULT_HOT_CUE_COLORS[slot]
+          const slotNum = slot + 1
+          return (
+            <div key={slot} className="group relative">
+              <button
+                type="button"
+                disabled={!track}
+                onClick={(e) => {
+                  if (e.shiftKey && cue) {
+                    onClearHotCue(slot)
+                  } else {
+                    onJumpHotCue(slot)
+                  }
+                }}
+                onContextMenu={(e) => {
+                  e.preventDefault()
+                  if (cue) {
+                    onClearHotCue(slot)
+                  }
+                }}
+                title={
+                  cue
+                    ? `Hot Cue ${slotNum} (${formatDuration(cue.timeSec)}) — Click to jump, Shift+Click or right-click to clear`
+                    : `Hot Cue ${slotNum} empty — Click to set at current position`
+                }
+                aria-label={
+                  cue
+                    ? `Jump to Hot Cue ${slotNum} at ${formatDuration(cue.timeSec)} on Deck ${deck.deckId}`
+                    : `Set Hot Cue ${slotNum} on Deck ${deck.deckId}`
+                }
+                style={
+                  cue
+                    ? {
+                        borderColor: `${color}b3`,
+                        backgroundColor: `${color}26`,
+                        boxShadow: `0 0 12px ${color}33`
+                      }
+                    : undefined
+                }
+                className={`flex h-7 w-full items-center justify-between gap-1 rounded-lg border px-1.5 font-mono text-[10px] transition-all disabled:cursor-not-allowed disabled:opacity-35 ${
+                  cue
+                    ? 'font-semibold text-white hover:brightness-125'
+                    : 'border-dashed border-white/15 bg-white/[0.02] text-slate-500 hover:border-white/30 hover:bg-white/[0.05] hover:text-slate-200'
+                }`}
+              >
+                <span
+                  className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded text-[9px] font-bold"
+                  style={
+                    cue
+                      ? { backgroundColor: color, color: '#090d16' }
+                      : { backgroundColor: `${color}26`, color }
+                  }
+                >
+                  {slotNum}
+                </span>
+                <span className={`truncate tabular-nums ${cue ? 'pr-3 text-[10px]' : 'text-[9px] opacity-70'}`}>
+                  {cue ? formatDuration(cue.timeSec) : 'SET'}
+                </span>
+              </button>
+
+              {cue && track && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    onClearHotCue(slot)
+                  }}
+                  title={`Clear Hot Cue ${slotNum}`}
+                  aria-label={`Clear Hot Cue ${slotNum} on Deck ${deck.deckId}`}
+                  className="absolute top-1/2 right-1 flex h-4 w-4 -translate-y-1/2 items-center justify-center rounded text-white/60 opacity-60 hover:bg-black/45 hover:text-white hover:opacity-100 transition-all"
+                >
+                  <X className="h-2.5 w-2.5" />
+                </button>
+              )}
+            </div>
+          )
+        })}
+      </div>
+
       {/* Loop Controls Row */}
       <div className="mt-1.5 flex items-center justify-between gap-2 rounded-xl border border-white/[0.07] bg-white/[0.02] px-2 py-1">
         <button
@@ -651,6 +782,61 @@ function DeckCard({
               )
             })}
           </div>
+        </div>
+      </div>
+
+      {/* Compact Beatgrid Alignment Strip */}
+      <div className="mt-1.5 flex items-center justify-between gap-1.5 rounded-xl border border-white/[0.07] bg-white/[0.02] px-2 py-1">
+        <div className="flex items-center gap-1.5">
+          <span className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-white/[0.04] px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-slate-300">
+            <Grid3X3 className="h-2.5 w-2.5 text-slate-400" />
+            <span>Grid</span>
+          </span>
+          {track?.beatgridOffsetSec != null && (
+            <span className="font-mono text-[10px] tabular-nums text-accentGlow">
+              {Math.round(track.beatgridOffsetSec * 1000)}ms
+            </span>
+          )}
+        </div>
+
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            disabled={!track}
+            onClick={onAlignBeatgrid}
+            title="Align beatgrid downbeat phase to current playhead position"
+            className="h-5 rounded-md border border-white/10 bg-white/[0.05] px-1.5 text-[10px] font-semibold text-slate-200 hover:border-accentGlow/40 hover:bg-accentGlow/15 hover:text-accentGlow transition-colors disabled:cursor-not-allowed disabled:opacity-35"
+          >
+            Align
+          </button>
+          <button
+            type="button"
+            disabled={!track}
+            onClick={() => onNudgeBeatgrid(-BEATGRID_NUDGE_STEP_SEC)}
+            title="Shift beatgrid earlier by 10ms"
+            className="h-5 rounded-md border border-white/10 bg-white/[0.05] px-1.5 font-mono text-[10px] font-medium text-slate-300 hover:bg-white/15 hover:text-white transition-colors disabled:cursor-not-allowed disabled:opacity-35"
+          >
+            -10ms
+          </button>
+          <button
+            type="button"
+            disabled={!track}
+            onClick={() => onNudgeBeatgrid(BEATGRID_NUDGE_STEP_SEC)}
+            title="Shift beatgrid later by 10ms"
+            className="h-5 rounded-md border border-white/10 bg-white/[0.05] px-1.5 font-mono text-[10px] font-medium text-slate-300 hover:bg-white/15 hover:text-white transition-colors disabled:cursor-not-allowed disabled:opacity-35"
+          >
+            +10ms
+          </button>
+          {track?.beatgridOffsetSec != null && (
+            <button
+              type="button"
+              onClick={onResetBeatgrid}
+              title="Reset saved beatgrid offset"
+              className="h-5 rounded-md border border-white/10 bg-white/[0.04] px-1.5 text-[10px] font-medium text-slate-400 hover:border-rose-400/40 hover:bg-rose-500/15 hover:text-rose-200 transition-colors"
+            >
+              Reset
+            </button>
+          )}
         </div>
       </div>
 
@@ -910,6 +1096,8 @@ export function DualDeckView({ onOpenPartyTab }: { onOpenPartyTab?: () => void }
   const updateAutoDjConfig = usePlayerStore((s) => s.updateAutoDjConfig)
   const triggerManualCrossfade = usePlayerStore((s) => s.triggerManualCrossfade)
   const partySession = usePartyStore((s) => s.session)
+  const tvModeOpen = usePartyStore((s) => s.tvModeOpen)
+  const setTvModeOpen = usePartyStore((s) => s.setTvModeOpen)
   const partyActive = partySession?.active ?? false
   const partyGuests = partySession?.connectedGuests ?? 0
   const partyPending = (partySession?.requests ?? []).filter((r) => r.status === 'pending').length
@@ -923,6 +1111,13 @@ export function DualDeckView({ onOpenPartyTab }: { onOpenPartyTab?: () => void }
   const syncDeckBpm = usePlayerStore((s) => s.syncDeckBpm)
   const setDeckCuePoint = usePlayerStore((s) => s.setDeckCuePoint)
   const jumpToDeckCue = usePlayerStore((s) => s.jumpToDeckCue)
+  const jumpDeckHotCue = usePlayerStore((s) => s.jumpDeckHotCue)
+  const clearDeckHotCue = usePlayerStore((s) => s.clearDeckHotCue)
+  const setBeatgridToCurrentTime = usePlayerStore((s) => s.setBeatgridToCurrentTime)
+  const nudgeDeckBeatgrid = usePlayerStore((s) => s.nudgeDeckBeatgrid)
+  const setDeckBeatgridOffset = usePlayerStore((s) => s.setDeckBeatgridOffset)
+  const setDeckPfl = usePlayerStore((s) => s.setDeckPfl)
+  const pflNotice = usePlayerStore((s) => s.pflNotice)
   const toggleDeckLoop = usePlayerStore((s) => s.toggleDeckLoop)
   const setDeckLoopBeats = usePlayerStore((s) => s.setDeckLoopBeats)
   const setDeckEq = usePlayerStore((s) => s.setDeckEq)
@@ -931,6 +1126,13 @@ export function DualDeckView({ onOpenPartyTab }: { onOpenPartyTab?: () => void }
   const setDeckFilter = usePlayerStore((s) => s.setDeckFilter)
   const setDeckChannelGain = usePlayerStore((s) => s.setDeckChannelGain)
   const setCrossfader = usePlayerStore((s) => s.setCrossfader)
+  const [pflNoticeDismissed, setPflNoticeDismissed] = useState(false)
+
+  useEffect(() => {
+    if (!pflNotice) {
+      setPflNoticeDismissed(false)
+    }
+  }, [pflNotice])
 
   const deckA = telemetry.decks.A
   const deckB = telemetry.decks.B
@@ -1103,9 +1305,57 @@ export function DualDeckView({ onOpenPartyTab }: { onOpenPartyTab?: () => void }
                 )}
               </button>
             )}
+
+            {partyActive && (
+              <button
+                type="button"
+                onClick={() => setTvModeOpen(true)}
+                title={
+                  tvModeOpen
+                    ? 'Focus Party TV Window (separate window for TV / second monitor)'
+                    : 'Open Party TV Display in a separate window'
+                }
+                aria-label="Open Party TV Display window"
+                className={`inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-lg border px-2 text-[11px] font-semibold transition-colors ${
+                  tvModeOpen
+                    ? 'border-emerald-400/45 bg-emerald-500/20 text-emerald-200 hover:bg-emerald-500/30'
+                    : 'border-cyan-400/40 bg-cyan-500/15 text-cyan-200 hover:bg-cyan-500/25'
+                }`}
+              >
+                <Tv className="h-3.5 w-3.5 shrink-0" />
+                <span>{tvModeOpen ? 'TV Live' : 'TV'}</span>
+              </button>
+            )}
           </div>
         </div>
       </div>
+
+      {/* Dismissible Single-Device PFL Hint Banner */}
+      {pflNotice && !pflNoticeDismissed && (
+        <div className="flex items-center justify-between gap-2 rounded-xl border border-amber-400/35 bg-amber-500/10 px-3 py-1.5 text-xs text-amber-100">
+          <div className="flex min-w-0 items-center gap-2">
+            <Headphones className="h-3.5 w-3.5 shrink-0 text-amber-300" />
+            <span className="truncate">{pflNotice}</span>
+          </div>
+          <div className="flex shrink-0 items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => useLibraryStore.getState().setView('settings')}
+              className="rounded-md border border-amber-300/40 bg-amber-400/20 px-2 py-0.5 text-[11px] font-semibold text-amber-100 hover:bg-amber-400/30 transition-colors"
+            >
+              Settings → Audio
+            </button>
+            <button
+              type="button"
+              onClick={() => setPflNoticeDismissed(true)}
+              aria-label="Dismiss headphone cue notice"
+              className="flex h-5 w-5 items-center justify-center rounded-md text-amber-200/70 hover:bg-white/10 hover:text-white transition-colors"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Parallel Deck A & Deck B */}
       <div className="grid grid-cols-1 gap-2.5 xl:grid-cols-2">
@@ -1123,6 +1373,12 @@ export function DualDeckView({ onOpenPartyTab }: { onOpenPartyTab?: () => void }
           onSyncBpm={() => syncDeckBpm('A')}
           onSetCuePoint={() => setDeckCuePoint('A')}
           onJumpToCue={() => jumpToDeckCue('A')}
+          onJumpHotCue={(slot) => void jumpDeckHotCue('A', slot)}
+          onClearHotCue={(slot) => void clearDeckHotCue('A', slot)}
+          onAlignBeatgrid={() => void setBeatgridToCurrentTime('A')}
+          onNudgeBeatgrid={(delta) => void nudgeDeckBeatgrid('A', delta)}
+          onResetBeatgrid={() => void setDeckBeatgridOffset('A', null)}
+          onTogglePfl={() => setDeckPfl('A', !deckA.pflEnabled)}
           onToggleLoop={() => toggleDeckLoop('A')}
           onSetLoopBeats={(beats) => setDeckLoopBeats('A', beats)}
           onEqChange={(band, db) => setDeckEq('A', band, db)}
@@ -1145,6 +1401,12 @@ export function DualDeckView({ onOpenPartyTab }: { onOpenPartyTab?: () => void }
           onSyncBpm={() => syncDeckBpm('B')}
           onSetCuePoint={() => setDeckCuePoint('B')}
           onJumpToCue={() => jumpToDeckCue('B')}
+          onJumpHotCue={(slot) => void jumpDeckHotCue('B', slot)}
+          onClearHotCue={(slot) => void clearDeckHotCue('B', slot)}
+          onAlignBeatgrid={() => void setBeatgridToCurrentTime('B')}
+          onNudgeBeatgrid={(delta) => void nudgeDeckBeatgrid('B', delta)}
+          onResetBeatgrid={() => void setDeckBeatgridOffset('B', null)}
+          onTogglePfl={() => setDeckPfl('B', !deckB.pflEnabled)}
           onToggleLoop={() => toggleDeckLoop('B')}
           onSetLoopBeats={(beats) => setDeckLoopBeats('B', beats)}
           onEqChange={(band, db) => setDeckEq('B', band, db)}

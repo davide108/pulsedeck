@@ -1,10 +1,12 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type MutableRefObject } from 'react'
 import { usePlayerStore } from '@/store/usePlayerStore'
 
 interface SpectrumVisualizerProps {
   height?: number
   barCount?: number
   className?: string
+  externalBinsRef?: MutableRefObject<Uint8Array | null>
+  externalIsPlaying?: boolean
 }
 
 function readCssRgb(varName: string, fallback: string): string {
@@ -29,14 +31,17 @@ function createSpectrumGradient(
 export function SpectrumVisualizer({
   height = 112,
   barCount = 56,
-  className = ''
+  className = '',
+  externalBinsRef,
+  externalIsPlaying
 }: SpectrumVisualizerProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [width, setWidth] = useState(0)
 
   const getFrequencyData = usePlayerStore((s) => s.getFrequencyData)
-  const isPlaying = usePlayerStore((s) => s.isPlaying)
+  const storeIsPlaying = usePlayerStore((s) => s.isPlaying)
+  const isPlaying = externalIsPlaying ?? storeIsPlaying
   const reducedEffects = usePlayerStore((s) => s.appearanceSettings.reducedEffects)
 
   const reducedEffectsRef = useRef(reducedEffects)
@@ -175,8 +180,11 @@ export function SpectrumVisualizer({
 
       ctx.clearRect(0, 0, width, height)
 
-      const data = getFrequencyData(freqBuffer)
-      ensureBinMapping(data.length)
+      const externalData = externalBinsRef ? externalBinsRef.current : null
+      const data = externalBinsRef ? null : getFrequencyData(freqBuffer)
+      if (data) {
+        ensureBinMapping(data.length)
+      }
 
       const gradient =
         gradientRef.current ??
@@ -191,13 +199,22 @@ export function SpectrumVisualizer({
       hasEnergy = false
 
       for (let i = 0; i < barCount; i++) {
-        const binStart = binStarts[i]
-        const binEnd = binEnds[i]
-
         let maxVal = 0
         if (isPlaying) {
-          for (let b = binStart; b < binEnd && b < data.length; b++) {
-            if (data[b] > maxVal) maxVal = data[b]
+          if (externalBinsRef) {
+            if (externalData && externalData.length > 0) {
+              const idx = Math.min(
+                externalData.length - 1,
+                Math.floor((i / barCount) * externalData.length)
+              )
+              maxVal = externalData[idx] ?? 0
+            }
+          } else if (data) {
+            const binStart = binStarts[i]
+            const binEnd = binEnds[i]
+            for (let b = binStart; b < binEnd && b < data.length; b++) {
+              if (data[b] > maxVal) maxVal = data[b]
+            }
           }
         }
 
@@ -267,7 +284,7 @@ export function SpectrumVisualizer({
         cancelAnimationFrame(animId)
       }
     }
-  }, [width, height, barCount, getFrequencyData, isPlaying])
+  }, [width, height, barCount, getFrequencyData, isPlaying, externalBinsRef])
 
   return (
     <div ref={containerRef} style={{ height }} className={`w-full select-none ${className}`}>

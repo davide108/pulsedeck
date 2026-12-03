@@ -48,8 +48,29 @@ const PartySetupModal = lazy(() =>
 const EnlargedQrModal = lazy(() =>
   import('@/components/party/PartyModePanel').then((m) => ({ default: m.EnlargedQrModal }))
 )
+const PartyTvOverlay = lazy(() =>
+  import('@/components/party/PartyTvOverlay').then((m) => ({ default: m.PartyTvOverlay }))
+)
+const PartyRecapModal = lazy(() =>
+  import('@/components/party/PartyRecapModal').then((m) => ({ default: m.PartyRecapModal }))
+)
 
 export function App() {
+  const isPartyTvWindow =
+    typeof window !== 'undefined' && window.location.hash === '#party-tv'
+
+  if (isPartyTvWindow) {
+    return (
+      <Suspense fallback={<div className="h-screen w-screen bg-obsidian" />}>
+        <PartyTvOverlay />
+      </Suspense>
+    )
+  }
+
+  return <MainApp />
+}
+
+function MainApp() {
   const activeView = useLibraryStore((s) => s.activeView)
   const allTracks = useLibraryStore((s) => s.allTracks)
   const playlists = useLibraryStore((s) => s.playlists)
@@ -68,6 +89,8 @@ export function App() {
   const initParty = usePartyStore((s) => s.init)
   const setupModalOpen = usePartyStore((s) => s.setupModalOpen)
   const enlargedQrOpen = usePartyStore((s) => s.enlargedQrOpen)
+  const recapModalOpen = usePartyStore((s) => s.recapModalOpen)
+  const hasActiveRecap = usePartyStore((s) => s.activeRecap !== null)
   const partyError = usePartyStore((s) => s.errorMessage)
   const clearPartyError = usePartyStore((s) => s.clearError)
   const [djPanelTab, setDjPanelTab] = useState<DjPanelTab>('queue')
@@ -184,6 +207,11 @@ export function App() {
       {enlargedQrOpen && (
         <Suspense fallback={null}>
           <EnlargedQrModal />
+        </Suspense>
+      )}
+      {recapModalOpen && hasActiveRecap && (
+        <Suspense fallback={null}>
+          <PartyRecapModal />
         </Suspense>
       )}
 

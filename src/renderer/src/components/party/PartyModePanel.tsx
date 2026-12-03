@@ -13,6 +13,8 @@ import {
   RotateCcw,
   Square,
   Trash2,
+  Trophy,
+  Tv,
   Users,
   Wrench,
   X
@@ -209,6 +211,7 @@ function ControlTogglePill({
 export function PartyModePanel({ className = '' }: { className?: string }) {
   const session = usePartyStore((s) => s.session)
   const isStarting = usePartyStore((s) => s.isStarting)
+  const tvModeOpen = usePartyStore((s) => s.tvModeOpen)
   const errorMessage = usePartyStore((s) => s.errorMessage)
   const requestStartParty = usePartyStore((s) => s.requestStartParty)
   const stopParty = usePartyStore((s) => s.stopParty)
@@ -216,6 +219,9 @@ export function PartyModePanel({ className = '' }: { className?: string }) {
   const regeneratePin = usePartyStore((s) => s.regeneratePin)
   const openSetupModal = usePartyStore((s) => s.openSetupModal)
   const setEnlargedQrOpen = usePartyStore((s) => s.setEnlargedQrOpen)
+  const setTvModeOpen = usePartyStore((s) => s.setTvModeOpen)
+  const openRecapModal = usePartyStore((s) => s.openRecapModal)
+  const activeRecap = usePartyStore((s) => s.activeRecap)
   const moderateRequest = usePartyStore((s) => s.moderateRequest)
   const clearRequests = usePartyStore((s) => s.clearRequests)
   const cleanDownloads = usePartyStore((s) => s.cleanDownloads)
@@ -231,6 +237,7 @@ export function PartyModePanel({ className = '' }: { className?: string }) {
   const requests = session?.requests ?? []
   const connectedGuests = session?.connectedGuests ?? 0
   const downloadedFilesCount = session?.downloadedFilesCount ?? 0
+  const lastRecap = activeRecap ?? session?.lastRecap ?? null
 
   const { pendingRequests, historyRequests, bookmarkedRequests } = useMemo(() => {
     const pending: PartyGuestRequest[] = []
@@ -437,6 +444,51 @@ export function PartyModePanel({ className = '' }: { className?: string }) {
               </div>
             </div>
           </div>
+        )}
+
+        {isActive && (
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setTvModeOpen(true)}
+              title="Open Party TV Display in a separate window (drag onto a TV or second monitor)"
+              className={`flex flex-1 items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold transition ${
+                tvModeOpen
+                  ? 'border-emerald-400/45 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25'
+                  : 'border-accent/45 bg-accent/15 text-white shadow-glow hover:bg-accent/25'
+              }`}
+            >
+              <Tv className={`h-3.5 w-3.5 ${tvModeOpen ? 'text-emerald-300' : 'text-accentGlow'}`} />
+              <span>{tvModeOpen ? 'Focus Party TV Window' : 'Open TV Window'}</span>
+            </button>
+            {tvModeOpen && (
+              <button
+                type="button"
+                onClick={() => setTvModeOpen(false)}
+                title="Close Party TV Window"
+                className="shrink-0 rounded-xl border border-white/10 bg-white/5 px-2.5 py-2 text-xs font-semibold text-slate-300 transition hover:bg-white/10 hover:text-white"
+              >
+                Close
+              </button>
+            )}
+          </div>
+        )}
+
+        {!isActive && lastRecap && (
+          <button
+            type="button"
+            onClick={openRecapModal}
+            className="flex w-full items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-left text-[11px] font-medium text-slate-300 transition hover:border-accent/40 hover:bg-accent/10 hover:text-white"
+          >
+            <span className="inline-flex items-center gap-1.5 font-semibold text-slate-200">
+              <Trophy className="h-3.5 w-3.5 text-accentGlow" />
+              View Last Party Recap
+            </span>
+            <span className="font-mono text-[10px] text-slate-400">
+              {lastRecap.totalGuests} {lastRecap.totalGuests === 1 ? 'guest' : 'guests'} ·{' '}
+              {lastRecap.totalRequests} {lastRecap.totalRequests === 1 ? 'req' : 'reqs'}
+            </span>
+          </button>
         )}
 
         {/* Host Controls Grid */}
