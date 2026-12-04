@@ -344,7 +344,7 @@ interface PlayerState {
   setDeckFilter: (deckId: DeckId, value: number) => void
   toggleDeckEqKill: (deckId: DeckId, band: keyof DeckEqState) => void
   resetDeckEq: (deckId: DeckId) => void
-  setCrossfader: (position: number) => void
+  setCrossfader: (position: number, options?: { commit?: boolean }) => void
 
   setSidebarCollapsed: (collapsed: boolean) => void
   setAutoCheckUpdates: (enabled: boolean) => void
@@ -1743,17 +1743,30 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
       syncTelemetryOnce()
     },
 
-    setCrossfader: (position) => {
+    setCrossfader: (position, options) => {
       if (!engine) return
+      const commit = options?.commit ?? true
+      const prevTelemetry = get().telemetry
+      const prevActiveDeckId = prevTelemetry.activeDeckId
+      const prevActiveTrackId = prevTelemetry.decks[prevActiveDeckId].track?.id ?? null
+      const wasTransitionActive = prevTelemetry.transition.active
+
       engine.setManualCrossfader(position)
-      const keepRunning = syncTelemetryOnce()
       const snap = engine.getTelemetry()
+      const activeDeckChanged = snap.activeDeckId !== prevActiveDeckId
       const activeDeckTrack = snap.decks[snap.activeDeckId].track
-      if (activeDeckTrack) {
+      const activeTrackChanged = (activeDeckTrack?.id ?? null) !== prevActiveTrackId
+      const transitionCanceled = wasTransitionActive && !snap.transition.active
+
+      if (activeDeckTrack && (activeDeckChanged || activeTrackChanged || transitionCanceled)) {
         scheduler?.syncManualActiveTrack(activeDeckTrack)
       }
-      if (keepRunning) {
-        ensureTelemetryLoop()
+
+      if (commit || activeDeckChanged || transitionCanceled) {
+        const keepRunning = syncTelemetryOnce(true)
+        if (keepRunning) {
+          ensureTelemetryLoop()
+        }
       }
     },
 

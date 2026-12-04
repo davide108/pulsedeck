@@ -673,4 +673,151 @@ describe('usePlayerStore hot cues, beatgrids, output devices & PFL', () => {
       cleanup()
     }
   })
+
+  it('skips redundant telemetry commits and syncManualActiveTrack calls during crossfader drags', async () => {
+    const { fakeCtxInstance } = createMockAudioEnvironment()
+    const trackA = makeTrack(101, { title: 'Deck A Track' })
+    const trackB = makeTrack(102, { title: 'Deck B Track' })
+
+    vi.stubGlobal(
+      'requestAnimationFrame',
+      (cb: FrameRequestCallback) => setTimeout(() => cb(0), 16) as unknown as number
+    )
+    vi.stubGlobal('cancelAnimationFrame', (id: number) => clearTimeout(id))
+
+    const apiMock = {
+      settings: {
+        getAll: vi.fn(async () => ({ ...DEFAULT_APP_SETTINGS })),
+        set: vi.fn(async () => ({ ok: true }))
+      },
+      library: {
+        getTrackWaveforms: vi.fn(async () => ({}))
+      },
+      events: {
+        onWindowStateChanged: vi.fn(() => () => {}),
+        onUpdateState: vi.fn(() => () => {})
+      },
+      window: {
+        isMaximized: vi.fn(async () => false)
+      },
+      updater: {
+        getState: vi.fn(async () => null)
+      }
+    }
+    ;(globalThis as unknown as { window: Record<string, unknown> }).window = {
+      api: apiMock
+    }
+
+    let crossfaderPos = 0
+    let activeDeckId: 'A' | 'B' = 'A'
+
+    const setManualCrossfaderSpy = vi
+      .spyOn(DualDeckEngine.prototype, 'setManualCrossfader')
+      .mockImplementation((pos: number) => {
+        crossfaderPos = pos
+        activeDeckId = pos >= 0.5 ? 'B' : 'A'
+      })
+    const syncManualActiveTrackSpy = vi
+      .spyOn(TransitionScheduler.prototype, 'syncManualActiveTrack')
+      .mockImplementation(() => {})
+    vi.spyOn(DualDeckEngine.prototype, 'getTelemetry').mockImplementation(() => ({
+      activeDeckId,
+      crossfader: crossfaderPos,
+      decks: {
+        A: {
+          deckId: 'A',
+          track: trackA,
+          status: 'playing',
+          currentTime: 10,
+          duration: 240,
+          playbackRate: 1,
+          crossfadeGain: Number(Math.cos(crossfaderPos * Math.PI * 0.5).toFixed(3)),
+          normalizationGain: 1,
+          channelGain: 1,
+          eq: { low: 0, mid: 0, high: 0 },
+          eqKill: { low: false, mid: false, high: false },
+          filterValue: 0,
+          cuePointSec: 0,
+          loopEnabled: false,
+          loopBeats: 8,
+          loopStartSec: null,
+          loopEndSec: null,
+          pflEnabled: false
+        },
+        B: {
+          deckId: 'B',
+          track: trackB,
+          status: 'playing',
+          currentTime: 20,
+          duration: 240,
+          playbackRate: 1,
+          crossfadeGain: Number(Math.sin(crossfaderPos * Math.PI * 0.5).toFixed(3)),
+          normalizationGain: 1,
+          channelGain: 1,
+          eq: { low: 0, mid: 0, high: 0 },
+          eqKill: { low: false, mid: false, high: false },
+          filterValue: 0,
+          cuePointSec: 0,
+          loopEnabled: false,
+          loopBeats: 8,
+          loopStartSec: null,
+          loopEndSec: null,
+          pflEnabled: false
+        }
+      },
+      transition: {
+        active: false,
+        style: 'equal-power',
+        progress: 0,
+        durationSec: 0,
+        fromDeck: 'A',
+        toDeck: 'B',
+        bpmDeltaPct: null,
+        tempoMatched: false,
+        keyCompatibilityLabel: null
+      }
+    }))
+
+    const cleanup = await usePlayerStore.getState().init()
+    try {
+      // Seed initial committed telemetry with Deck A active at crossfader = 0
+      usePlayerStore.getState().setCrossfader(0, { commit: true })
+      syncManualActiveTrackSpy.mockClear()
+      setManualCrossfaderSpy.mockClear()
+
+      const telemetryBeforeDrag = usePlayerStore.getState().telemetry
+
+      // Dragging within Deck A's half (< 0.5) with commit: false updates engine without replacing Zustand telemetry
+      usePlayerStore.getState().setCrossfader(0.15, { commit: false })
+      usePlayerStore.getState().setCrossfader(0.32, { commit: false })
+      usePlayerStore.getState().setCrossfader(0.45, { commit: false })
+
+      expect(setManualCrossfaderSpy).toHaveBeenCalledTimes(3)
+      expect(usePlayerStore.getState().telemetry).toBe(telemetryBeforeDrag)
+      expect(syncManualActiveTrackSpy).not.toHaveBeenCalled()
+
+      // Crossing midpoint (>= 0.5) flips activeDeckId to B -> commits telemetry & syncs active track once
+      usePlayerStore.getState().setCrossfader(0.6, { commit: false })
+      expect(usePlayerStore.getState().telemetry.activeDeckId).toBe('B')
+      expect(usePlayerStore.getState().telemetry.crossfader).toBe(0.6)
+      expect(syncManualActiveTrackSpy).toHaveBeenCalledTimes(1)
+      expect(syncManualActiveTrackSpy).toHaveBeenCalledWith(trackB)
+
+      const telemetryAfterFlip = usePlayerStore.getState().telemetry
+
+      // Continuing to drag on Deck B's side does not re-commit telemetry or re-call syncManualActiveTrack
+      usePlayerStore.getState().setCrossfader(0.85, { commit: false })
+      expect(usePlayerStore.getState().telemetry).toBe(telemetryAfterFlip)
+      expect(syncManualActiveTrackSpy).toHaveBeenCalledTimes(1)
+
+      // Final pointer-up commit syncs the resting position to Zustand
+      usePlayerStore.getState().setCrossfader(0.85, { commit: true })
+      expect(usePlayerStore.getState().telemetry.crossfader).toBe(0.85)
+      expect(syncManualActiveTrackSpy).toHaveBeenCalledTimes(1)
+
+      expect(fakeCtxInstance.state).toBe('running')
+    } finally {
+      cleanup()
+    }
+  })
 })

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type DragEvent } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react'
 import {
   Activity,
   ArrowUpFromLine,
@@ -22,6 +22,7 @@ import {
   X
 } from 'lucide-react'
 import { getCamelotCompatibility } from '@shared/camelot'
+import { computeEqualPowerCrossfadeGains } from '@/audio/DualDeckEngine'
 import {
   DEFAULT_HOT_CUE_COLORS,
   type DeckEqState,
@@ -186,7 +187,7 @@ interface DeckCardProps {
   onChannelGainChange: (gain: number) => void
 }
 
-function DeckCard({
+const DeckCard = memo(function DeckCard({
   deck,
   oppositeDeck,
   isActiveDeck,
@@ -1086,7 +1087,149 @@ function DeckCard({
       </div>
     </div>
   )
-}
+})
+
+export const CrossfaderControl = memo(function CrossfaderControl({
+  telemetryCrossfader,
+  deckAGain,
+  deckBGain,
+  onCrossfaderChange
+}: {
+  telemetryCrossfader: number
+  deckAGain: number
+  deckBGain: number
+  onCrossfaderChange: (position: number, options?: { commit?: boolean }) => void
+}) {
+  const [dragPos, setDragPos] = useState<number | null>(null)
+  const dragPosRef = useRef<number | null>(null)
+  const isDragging = dragPos !== null
+
+  const clampedTelemetryPos = Math.max(0, Math.min(1, telemetryCrossfader))
+  const displayPos = dragPos ?? clampedTelemetryPos
+
+  const liveGains = useMemo(
+    () => (isDragging ? computeEqualPowerCrossfadeGains(displayPos) : null),
+    [isDragging, displayPos]
+  )
+  const displayGainA = liveGains ? liveGains.gainA : deckAGain
+  const displayGainB = liveGains ? liveGains.gainB : deckBGain
+
+  const finishDrag = useCallback(() => {
+    const finalPos = dragPosRef.current
+    if (finalPos === null) return
+    dragPosRef.current = null
+    setDragPos(null)
+    onCrossfaderChange(finalPos, { commit: true })
+  }, [onCrossfaderChange])
+
+  useEffect(() => {
+    if (!isDragging) return
+    window.addEventListener('pointerup', finishDrag)
+    window.addEventListener('pointercancel', finishDrag)
+    return () => {
+      window.removeEventListener('pointerup', finishDrag)
+      window.removeEventListener('pointercancel', finishDrag)
+    }
+  }, [isDragging, finishDrag])
+
+  const handleSnap = (target: number) => {
+    dragPosRef.current = null
+    setDragPos(null)
+    onCrossfaderChange(target, { commit: true })
+  }
+
+  return (
+    <>
+      {/* Interactive Crossfader Rail + Quick Snap Buttons */}
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          onClick={() => handleSnap(0)}
+          title="Snap crossfader to Deck A"
+          className={`h-7 min-w-[34px] rounded-lg border px-2 font-mono text-xs font-bold transition-all ${
+            displayPos <= 0.03
+              ? 'border-indigo-400/70 bg-indigo-500/30 text-indigo-100 shadow-[0_0_12px_rgba(99,102,241,0.35)]'
+              : 'border-white/10 bg-white/[0.04] text-indigo-300 hover:bg-indigo-500/20'
+          }`}
+        >
+          A
+        </button>
+
+        <div className="relative flex h-8 flex-1 items-center rounded-xl border border-white/10 bg-black/45 px-3">
+          <div className="h-1.5 w-full rounded-full bg-gradient-to-r from-indigo-500/70 via-white/20 to-cyan-400/70" />
+          {/* Center detent tick */}
+          <div className="pointer-events-none absolute top-1.5 bottom-1.5 left-1/2 w-0.5 -translate-x-1/2 rounded-full bg-white/30" />
+          {/* Tactile fader handle */}
+          <div
+            data-testid="crossfader-handle"
+            className={`pointer-events-none absolute top-1/2 h-5 w-9 -translate-x-1/2 -translate-y-1/2 rounded-md border border-white/40 bg-gradient-to-b from-slate-100 to-slate-300 shadow-lg ${
+              isDragging ? '' : 'transition-[left] duration-75'
+            }`}
+            style={{ left: `${Math.max(4, Math.min(96, displayPos * 100))}%` }}
+          >
+            <div className="mx-auto mt-1 h-2.5 w-0.5 rounded-full bg-obsidian/70" />
+          </div>
+          <input
+            type="range"
+            min={0}
+            max={1}
+            step={0.01}
+            value={displayPos}
+            onPointerDown={() => {
+              dragPosRef.current = displayPos
+              setDragPos(displayPos)
+            }}
+            onChange={(e) => {
+              const next = Number(e.target.value)
+              if (dragPosRef.current !== null) {
+                dragPosRef.current = next
+                setDragPos(next)
+                onCrossfaderChange(next, { commit: false })
+              } else {
+                onCrossfaderChange(next, { commit: true })
+              }
+            }}
+            onPointerUp={finishDrag}
+            onPointerCancel={finishDrag}
+            onLostPointerCapture={finishDrag}
+            aria-label="Deck A to Deck B crossfader"
+            className="absolute inset-0 h-full w-full cursor-ew-resize opacity-0"
+          />
+        </div>
+
+        <button
+          type="button"
+          onClick={() => handleSnap(1)}
+          title="Snap crossfader to Deck B"
+          className={`h-7 min-w-[34px] rounded-lg border px-2 font-mono text-xs font-bold transition-all ${
+            displayPos >= 0.97
+              ? 'border-cyan-400/70 bg-cyan-500/30 text-cyan-100 shadow-[0_0_12px_rgba(34,211,238,0.35)]'
+              : 'border-white/10 bg-white/[0.04] text-cyan-300 hover:bg-cyan-500/20'
+          }`}
+        >
+          B
+        </button>
+      </div>
+
+      <div className="mt-1 flex items-center justify-between px-1 font-mono text-[10px] tabular-nums">
+        <span className="text-indigo-300/80">Deck A {Math.round(displayGainA * 100)}%</span>
+        <button
+          type="button"
+          onClick={() => handleSnap(0.5)}
+          title="Center crossfader (50/50 blend)"
+          className={`rounded-md border px-2 py-px text-[10px] font-semibold transition-all ${
+            Math.abs(displayPos - 0.5) <= 0.03
+              ? 'border-white/40 bg-white/20 text-white'
+              : 'border-white/10 bg-white/[0.04] text-slate-300 hover:bg-white/10 hover:text-white'
+          }`}
+        >
+          50/50
+        </button>
+        <span className="text-cyan-300/80">Deck B {Math.round(displayGainB * 100)}%</span>
+      </div>
+    </>
+  )
+})
 
 export function DualDeckView({ onOpenPartyTab }: { onOpenPartyTab?: () => void }) {
   const telemetry = usePlayerStore((s) => s.telemetry)
@@ -1153,9 +1296,76 @@ export function DualDeckView({ onOpenPartyTab }: { onOpenPartyTab?: () => void }
     standbyTrack?.camelotKey ?? null
   )
 
-  const handleLoadDeck = (deckId: DeckId, track: TrackRecord) => {
-    void loadTrackToDeck(deckId, track, { autoplay: false })
-  }
+  const makeDeckHandlers = useCallback(
+    (deckId: DeckId) => ({
+      onLoadTrack: (track: TrackRecord) => {
+        void loadTrackToDeck(deckId, track, { autoplay: false })
+      },
+      onUnload: () => unloadDeck(deckId),
+      onTogglePlayPause: () => {
+        void toggleDeckPlayPause(deckId)
+      },
+      onSeek: (sec: number) => seekDeck(deckId, sec),
+      onSetPlaybackRate: (rate: number) => setDeckPlaybackRate(deckId, rate),
+      onNudgePlaybackRate: (delta: number) => nudgeDeckPlaybackRate(deckId, delta),
+      onSyncBpm: () => syncDeckBpm(deckId),
+      onSetCuePoint: () => setDeckCuePoint(deckId),
+      onJumpToCue: () => jumpToDeckCue(deckId),
+      onJumpHotCue: (slot: HotCueIndex) => {
+        void jumpDeckHotCue(deckId, slot)
+      },
+      onClearHotCue: (slot: HotCueIndex) => {
+        void clearDeckHotCue(deckId, slot)
+      },
+      onAlignBeatgrid: () => {
+        void setBeatgridToCurrentTime(deckId)
+      },
+      onNudgeBeatgrid: (delta: number) => {
+        void nudgeDeckBeatgrid(deckId, delta)
+      },
+      onResetBeatgrid: () => {
+        void setDeckBeatgridOffset(deckId, null)
+      },
+      onTogglePfl: () => {
+        const current = usePlayerStore.getState().telemetry.decks[deckId].pflEnabled
+        setDeckPfl(deckId, !current)
+      },
+      onToggleLoop: () => toggleDeckLoop(deckId),
+      onSetLoopBeats: (beats: 4 | 8 | 16) => setDeckLoopBeats(deckId, beats),
+      onEqChange: (band: keyof DeckEqState, db: number) => setDeckEq(deckId, band, db),
+      onToggleEqKill: (band: keyof DeckEqState) => toggleDeckEqKill(deckId, band),
+      onResetEq: () => resetDeckEq(deckId),
+      onFilterChange: (value: number) => setDeckFilter(deckId, value),
+      onChannelGainChange: (gain: number) => setDeckChannelGain(deckId, gain)
+    }),
+    [
+      loadTrackToDeck,
+      unloadDeck,
+      toggleDeckPlayPause,
+      seekDeck,
+      setDeckPlaybackRate,
+      nudgeDeckPlaybackRate,
+      syncDeckBpm,
+      setDeckCuePoint,
+      jumpToDeckCue,
+      jumpDeckHotCue,
+      clearDeckHotCue,
+      setBeatgridToCurrentTime,
+      nudgeDeckBeatgrid,
+      setDeckBeatgridOffset,
+      setDeckPfl,
+      toggleDeckLoop,
+      setDeckLoopBeats,
+      setDeckEq,
+      toggleDeckEqKill,
+      resetDeckEq,
+      setDeckFilter,
+      setDeckChannelGain
+    ]
+  )
+
+  const deckAHandlers = useMemo(() => makeDeckHandlers('A'), [makeDeckHandlers])
+  const deckBHandlers = useMemo(() => makeDeckHandlers('B'), [makeDeckHandlers])
 
   return (
     <div className="flex flex-col gap-2.5">
@@ -1364,56 +1574,14 @@ export function DualDeckView({ onOpenPartyTab }: { onOpenPartyTab?: () => void }
           oppositeDeck={deckB}
           isActiveDeck={telemetry.activeDeckId === 'A'}
           showCueMarkers={showWaveformCues}
-          onLoadTrack={(track) => handleLoadDeck('A', track)}
-          onUnload={() => unloadDeck('A')}
-          onTogglePlayPause={() => void toggleDeckPlayPause('A')}
-          onSeek={(sec) => seekDeck('A', sec)}
-          onSetPlaybackRate={(rate) => setDeckPlaybackRate('A', rate)}
-          onNudgePlaybackRate={(delta) => nudgeDeckPlaybackRate('A', delta)}
-          onSyncBpm={() => syncDeckBpm('A')}
-          onSetCuePoint={() => setDeckCuePoint('A')}
-          onJumpToCue={() => jumpToDeckCue('A')}
-          onJumpHotCue={(slot) => void jumpDeckHotCue('A', slot)}
-          onClearHotCue={(slot) => void clearDeckHotCue('A', slot)}
-          onAlignBeatgrid={() => void setBeatgridToCurrentTime('A')}
-          onNudgeBeatgrid={(delta) => void nudgeDeckBeatgrid('A', delta)}
-          onResetBeatgrid={() => void setDeckBeatgridOffset('A', null)}
-          onTogglePfl={() => setDeckPfl('A', !deckA.pflEnabled)}
-          onToggleLoop={() => toggleDeckLoop('A')}
-          onSetLoopBeats={(beats) => setDeckLoopBeats('A', beats)}
-          onEqChange={(band, db) => setDeckEq('A', band, db)}
-          onToggleEqKill={(band) => toggleDeckEqKill('A', band)}
-          onResetEq={() => resetDeckEq('A')}
-          onFilterChange={(value) => setDeckFilter('A', value)}
-          onChannelGainChange={(gain) => setDeckChannelGain('A', gain)}
+          {...deckAHandlers}
         />
         <DeckCard
           deck={deckB}
           oppositeDeck={deckA}
           isActiveDeck={telemetry.activeDeckId === 'B'}
           showCueMarkers={showWaveformCues}
-          onLoadTrack={(track) => handleLoadDeck('B', track)}
-          onUnload={() => unloadDeck('B')}
-          onTogglePlayPause={() => void toggleDeckPlayPause('B')}
-          onSeek={(sec) => seekDeck('B', sec)}
-          onSetPlaybackRate={(rate) => setDeckPlaybackRate('B', rate)}
-          onNudgePlaybackRate={(delta) => nudgeDeckPlaybackRate('B', delta)}
-          onSyncBpm={() => syncDeckBpm('B')}
-          onSetCuePoint={() => setDeckCuePoint('B')}
-          onJumpToCue={() => jumpToDeckCue('B')}
-          onJumpHotCue={(slot) => void jumpDeckHotCue('B', slot)}
-          onClearHotCue={(slot) => void clearDeckHotCue('B', slot)}
-          onAlignBeatgrid={() => void setBeatgridToCurrentTime('B')}
-          onNudgeBeatgrid={(delta) => void nudgeDeckBeatgrid('B', delta)}
-          onResetBeatgrid={() => void setDeckBeatgridOffset('B', null)}
-          onTogglePfl={() => setDeckPfl('B', !deckB.pflEnabled)}
-          onToggleLoop={() => toggleDeckLoop('B')}
-          onSetLoopBeats={(beats) => setDeckLoopBeats('B', beats)}
-          onEqChange={(band, db) => setDeckEq('B', band, db)}
-          onToggleEqKill={(band) => toggleDeckEqKill('B', band)}
-          onResetEq={() => resetDeckEq('B')}
-          onFilterChange={(value) => setDeckFilter('B', value)}
-          onChannelGainChange={(gain) => setDeckChannelGain('B', gain)}
+          {...deckBHandlers}
         />
       </div>
 
@@ -1453,78 +1621,12 @@ export function DualDeckView({ onOpenPartyTab }: { onOpenPartyTab?: () => void }
           </div>
         </div>
 
-        {/* Interactive Crossfader Rail + Quick Snap Buttons */}
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setCrossfader(0)}
-            title="Snap crossfader to Deck A"
-            className={`h-7 min-w-[34px] rounded-lg border px-2 font-mono text-xs font-bold transition-all ${
-              crossfaderPos <= 0.03
-                ? 'border-indigo-400/70 bg-indigo-500/30 text-indigo-100 shadow-[0_0_12px_rgba(99,102,241,0.35)]'
-                : 'border-white/10 bg-white/[0.04] text-indigo-300 hover:bg-indigo-500/20'
-            }`}
-          >
-            A
-          </button>
-
-          <div className="relative flex h-8 flex-1 items-center rounded-xl border border-white/10 bg-black/45 px-3">
-            <div className="h-1.5 w-full rounded-full bg-gradient-to-r from-indigo-500/70 via-white/20 to-cyan-400/70" />
-            {/* Center detent tick */}
-            <div className="pointer-events-none absolute top-1.5 bottom-1.5 left-1/2 w-0.5 -translate-x-1/2 rounded-full bg-white/30" />
-            {/* Tactile fader handle */}
-            <div
-              className="pointer-events-none absolute top-1/2 h-5 w-9 -translate-x-1/2 -translate-y-1/2 rounded-md border border-white/40 bg-gradient-to-b from-slate-100 to-slate-300 shadow-lg transition-[left] duration-75"
-              style={{ left: `${Math.max(4, Math.min(96, crossfaderPos * 100))}%` }}
-            >
-              <div className="mx-auto mt-1 h-2.5 w-0.5 rounded-full bg-obsidian/70" />
-            </div>
-            <input
-              type="range"
-              min={0}
-              max={1}
-              step={0.01}
-              value={crossfaderPos}
-              onChange={(e) => setCrossfader(Number(e.target.value))}
-              aria-label="Deck A to Deck B crossfader"
-              className="absolute inset-0 h-full w-full cursor-ew-resize opacity-0"
-            />
-          </div>
-
-          <button
-            type="button"
-            onClick={() => setCrossfader(1)}
-            title="Snap crossfader to Deck B"
-            className={`h-7 min-w-[34px] rounded-lg border px-2 font-mono text-xs font-bold transition-all ${
-              crossfaderPos >= 0.97
-                ? 'border-cyan-400/70 bg-cyan-500/30 text-cyan-100 shadow-[0_0_12px_rgba(34,211,238,0.35)]'
-                : 'border-white/10 bg-white/[0.04] text-cyan-300 hover:bg-cyan-500/20'
-            }`}
-          >
-            B
-          </button>
-        </div>
-
-        <div className="mt-1 flex items-center justify-between px-1 font-mono text-[10px] tabular-nums">
-          <span className="text-indigo-300/80">
-            Deck A {Math.round(deckA.crossfadeGain * 100)}%
-          </span>
-          <button
-            type="button"
-            onClick={() => setCrossfader(0.5)}
-            title="Center crossfader (50/50 blend)"
-            className={`rounded-md border px-2 py-px text-[10px] font-semibold transition-all ${
-              Math.abs(crossfaderPos - 0.5) <= 0.03
-                ? 'border-white/40 bg-white/20 text-white'
-                : 'border-white/10 bg-white/[0.04] text-slate-300 hover:bg-white/10 hover:text-white'
-            }`}
-          >
-            50/50
-          </button>
-          <span className="text-cyan-300/80">
-            Deck B {Math.round(deckB.crossfadeGain * 100)}%
-          </span>
-        </div>
+        <CrossfaderControl
+          telemetryCrossfader={crossfaderPos}
+          deckAGain={deckA.crossfadeGain}
+          deckBGain={deckB.crossfadeGain}
+          onCrossfaderChange={setCrossfader}
+        />
       </div>
     </div>
   )
