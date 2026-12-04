@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import {
   buildShuffleOrder,
   resolveNormalNextTrack,
-  resolveNormalPreviousTrack
+  resolveNormalPreviousTrack,
+  resolveNormalUpcomingTracks
 } from '@shared/playbackOrder'
 import type { TrackRecord } from '@shared/types'
 
@@ -218,5 +219,48 @@ describe('playbackOrder (normal playback, shuffle & repeat modes)', () => {
       historyStack: []
     })
     expect(prevOffStart.prevTrack).toBeNull()
+  })
+
+  it('resolves upcoming normal tracks in sequential order, respects repeatMode, shuffle, and excludes locked IDs', () => {
+    const seq = resolveNormalUpcomingTracks({
+      orderedTracks: tracks,
+      shuffleOrderIds: [],
+      currentTrackId: 2,
+      shuffle: false,
+      repeatMode: 'off',
+      count: 5
+    })
+    expect(seq.tracks.map((t) => t.id)).toEqual([3, 4])
+
+    const atEndOff = resolveNormalUpcomingTracks({
+      orderedTracks: tracks,
+      shuffleOrderIds: [],
+      currentTrackId: 4,
+      shuffle: false,
+      repeatMode: 'off',
+      count: 5
+    })
+    expect(atEndOff.tracks).toEqual([])
+
+    const repeatAll = resolveNormalUpcomingTracks({
+      orderedTracks: tracks,
+      shuffleOrderIds: [],
+      currentTrackId: 3,
+      shuffle: false,
+      repeatMode: 'all',
+      count: 5
+    })
+    expect(repeatAll.tracks.map((t) => t.id)).toEqual([4, 1, 2])
+
+    const shuffled = resolveNormalUpcomingTracks({
+      orderedTracks: tracks,
+      shuffleOrderIds: [2, 4, 1, 3],
+      currentTrackId: 2,
+      shuffle: true,
+      repeatMode: 'off',
+      count: 5,
+      excludeTrackIds: [1]
+    })
+    expect(shuffled.tracks.map((t) => t.id)).toEqual([4, 3])
   })
 })

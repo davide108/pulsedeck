@@ -368,15 +368,17 @@ export function AutoDjQueuePanel({
               </div>
 
               <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={rerollQueue}
-                  title="Reroll unlocked upcoming tracks"
-                  className="inline-flex h-7 items-center gap-1 rounded-lg border border-white/10 bg-white/[0.05] px-2.5 text-[11px] font-medium text-slate-200 hover:bg-white/10 hover:text-white transition-colors"
-                >
-                  <RefreshCw className="h-3 w-3" />
-                  <span>Reroll</span>
-                </button>
+                {autoDjConfig.enabled && (
+                  <button
+                    type="button"
+                    onClick={rerollQueue}
+                    title="Reroll unlocked upcoming tracks"
+                    className="inline-flex h-7 items-center gap-1 rounded-lg border border-white/10 bg-white/[0.05] px-2.5 text-[11px] font-medium text-slate-200 hover:bg-white/10 hover:text-white transition-colors"
+                  >
+                    <RefreshCw className="h-3 w-3" />
+                    <span>Reroll</span>
+                  </button>
+                )}
 
                 {autoDjQueue.length > 0 && (
                   <button
@@ -394,7 +396,7 @@ export function AutoDjQueuePanel({
 
             {!autoDjConfig.enabled && (
               <div className="mt-2.5 flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-[11px] text-slate-300">
-                <span>Normal playback is active. Enable Auto-Mix to mix automatically.</span>
+                <span>Playing in normal order. Enable Auto-Mix for harmonic transitions.</span>
                 <button
                   type="button"
                   onClick={toggleAutoDj}
@@ -405,77 +407,79 @@ export function AutoDjQueuePanel({
               </div>
             )}
 
-            {/* Scope Selector */}
-            <div className="mt-2.5 flex flex-wrap items-center gap-2">
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
-                Source
-              </span>
-              <div className="inline-flex rounded-lg border border-white/10 bg-black/25 p-0.5">
-                {(['library', 'liked', 'folder', 'playlist'] as const).map((scopeType) => {
-                  const disabled =
-                    (scopeType === 'liked' && likedTracksCount === 0) ||
-                    (scopeType === 'folder' && activeFolders.length === 0) ||
-                    (scopeType === 'playlist' && playlists.length === 0)
-                  const active = autoDjConfig.scope.type === scopeType
-                  return (
-                    <button
-                      key={scopeType}
-                      type="button"
-                      disabled={disabled}
-                      onClick={() => handleScopeTypeChange(scopeType)}
-                      className={`rounded-md px-2 py-1 text-[11px] font-medium capitalize transition-colors ${
-                        active
-                          ? 'bg-accent/25 text-white'
-                          : 'text-slate-400 hover:text-slate-200 disabled:opacity-35'
-                      }`}
-                    >
-                      {scopeType}
-                    </button>
-                  )
-                })}
+            {/* Scope Selector (Auto-Mix only) */}
+            {autoDjConfig.enabled && (
+              <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                  Source
+                </span>
+                <div className="inline-flex rounded-lg border border-white/10 bg-black/25 p-0.5">
+                  {(['library', 'liked', 'folder', 'playlist'] as const).map((scopeType) => {
+                    const disabled =
+                      (scopeType === 'liked' && likedTracksCount === 0) ||
+                      (scopeType === 'folder' && activeFolders.length === 0) ||
+                      (scopeType === 'playlist' && playlists.length === 0)
+                    const active = autoDjConfig.scope.type === scopeType
+                    return (
+                      <button
+                        key={scopeType}
+                        type="button"
+                        disabled={disabled}
+                        onClick={() => handleScopeTypeChange(scopeType)}
+                        className={`rounded-md px-2 py-1 text-[11px] font-medium capitalize transition-colors ${
+                          active
+                            ? 'bg-accent/25 text-white'
+                            : 'text-slate-400 hover:text-slate-200 disabled:opacity-35'
+                        }`}
+                      >
+                        {scopeType}
+                      </button>
+                    )
+                  })}
+                </div>
+
+                {autoDjConfig.scope.type === 'folder' && activeFolders.length > 0 && (
+                  <select
+                    value={autoDjConfig.scope.folderId}
+                    onChange={(e) =>
+                      updateAutoDjConfig({
+                        scope: { type: 'folder', folderId: Number(e.target.value) }
+                      })
+                    }
+                    aria-label="Select Auto-DJ folder scope"
+                    className="h-7 max-w-[160px] rounded-lg border border-white/10 bg-[#121520] px-2 text-xs text-slate-200 focus:border-accent/60 focus:outline-none"
+                  >
+                    {activeFolders.map((f) => (
+                      <option key={f.id} value={f.id}>
+                        {f.name}
+                      </option>
+                    ))}
+                  </select>
+                )}
+
+                {autoDjConfig.scope.type === 'playlist' && playlists.length > 0 && (
+                  <select
+                    value={autoDjConfig.scope.playlistId}
+                    onChange={(e) =>
+                      updateAutoDjConfig({
+                        scope: { type: 'playlist', playlistId: Number(e.target.value) }
+                      })
+                    }
+                    aria-label="Select Auto-DJ playlist scope"
+                    className="h-7 max-w-[160px] rounded-lg border border-white/10 bg-[#121520] px-2 text-xs text-slate-200 focus:border-accent/60 focus:outline-none"
+                  >
+                    {playlists.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}
+                      </option>
+                    ))}
+                  </select>
+                )}
               </div>
+            )}
 
-              {autoDjConfig.scope.type === 'folder' && activeFolders.length > 0 && (
-                <select
-                  value={autoDjConfig.scope.folderId}
-                  onChange={(e) =>
-                    updateAutoDjConfig({
-                      scope: { type: 'folder', folderId: Number(e.target.value) }
-                    })
-                  }
-                  aria-label="Select Auto-DJ folder scope"
-                  className="h-7 max-w-[160px] rounded-lg border border-white/10 bg-[#121520] px-2 text-xs text-slate-200 focus:border-accent/60 focus:outline-none"
-                >
-                  {activeFolders.map((f) => (
-                    <option key={f.id} value={f.id}>
-                      {f.name}
-                    </option>
-                  ))}
-                </select>
-              )}
-
-              {autoDjConfig.scope.type === 'playlist' && playlists.length > 0 && (
-                <select
-                  value={autoDjConfig.scope.playlistId}
-                  onChange={(e) =>
-                    updateAutoDjConfig({
-                      scope: { type: 'playlist', playlistId: Number(e.target.value) }
-                    })
-                  }
-                  aria-label="Select Auto-DJ playlist scope"
-                  className="h-7 max-w-[160px] rounded-lg border border-white/10 bg-[#121520] px-2 text-xs text-slate-200 focus:border-accent/60 focus:outline-none"
-                >
-                  {playlists.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name}
-                    </option>
-                  ))}
-                </select>
-              )}
-            </div>
-
-            {/* Current Anchor Summary */}
-            {activeTrack && !compact && (
+            {/* Current Anchor Summary (Auto-Mix only) */}
+            {autoDjConfig.enabled && activeTrack && !compact && (
               <div className="mt-2.5 flex items-center gap-2 rounded-xl border border-white/[0.07] bg-white/[0.03] px-2.5 py-1.5 text-xs">
                 <span className="text-[10px] font-semibold uppercase tracking-wider text-accentGlow">
                   Anchor
@@ -564,11 +568,15 @@ export function AutoDjQueuePanel({
           {autoDjQueue.length === 0 ? (
             <div className="flex h-full flex-col items-center justify-center rounded-2xl border border-dashed border-white/10 p-6 text-center">
               <Radio className="mb-2.5 h-8 w-8 text-slate-600" />
-              <p className="text-xs font-semibold text-slate-300">Auto-DJ Queue Empty</p>
+              <p className="text-xs font-semibold text-slate-300">
+                {autoDjConfig.enabled ? 'Auto-DJ Queue Empty' : 'Up Next Is Empty'}
+              </p>
               <p className="mt-1 max-w-xs text-[11px] text-slate-500">
-                {showDeckControls
-                  ? 'Add at least two tracks in your selected scope or switch to the Library tab to drag tracks onto Deck A & B.'
-                  : 'Add at least two tracks in your selected scope or switch to the Library tab to add tracks to Up Next.'}
+                {!autoDjConfig.enabled
+                  ? 'You are at the end of the current list. Enable Repeat All, turn on Auto-Mix, or add tracks from the Library tab.'
+                  : showDeckControls
+                    ? 'Add at least two tracks in your selected scope or switch to the Library tab to drag tracks onto Deck A & B.'
+                    : 'Add at least two tracks in your selected scope or switch to the Library tab to add tracks to Up Next.'}
               </p>
             </div>
           ) : (
@@ -644,15 +652,17 @@ export function AutoDjQueuePanel({
                             {track.genre}
                           </span>
                         )}
-                        <span
-                          className="rounded bg-accent/15 px-1.5 py-0.5 text-[10px] font-medium text-accentGlow"
-                          title={`BPM ${Math.round(item.bpmScore * 100)}% · Key ${Math.round(item.harmonicScore * 100)}% · Flow ${Math.round(item.flowScore * 100)}%`}
-                        >
-                          {item.harmonicRelation !== 'Unknown Key'
-                            ? item.harmonicRelation
-                            : item.matchReason}{' '}
-                          · {matchPct}%
-                        </span>
+                        {autoDjConfig.enabled && (
+                          <span
+                            className="rounded bg-accent/15 px-1.5 py-0.5 text-[10px] font-medium text-accentGlow"
+                            title={`BPM ${Math.round(item.bpmScore * 100)}% · Key ${Math.round(item.harmonicScore * 100)}% · Flow ${Math.round(item.flowScore * 100)}%`}
+                          >
+                            {item.harmonicRelation !== 'Unknown Key'
+                              ? item.harmonicRelation
+                              : item.matchReason}{' '}
+                            · {matchPct}%
+                          </span>
+                        )}
                         {partyActive && requesterByTrackId[track.id] && (
                           <span className="max-w-[110px] truncate rounded border border-indigo-400/30 bg-indigo-500/15 px-1.5 py-0.5 text-[10px] font-medium text-indigo-200">
                             @{requesterByTrackId[track.id]}

@@ -251,31 +251,59 @@ function MainApp() {
             </div>
           )}
 
-          {toasts.map((toast) => (
-            <div
-              key={toast.id}
-              className={`pointer-events-auto flex items-start gap-2.5 rounded-xl glass-elevated p-3 text-xs shadow-2xl ${
-                toast.type === 'error' ? 'border-rose-500/40' : 'border-accent/40'
-              }`}
-            >
-              {toast.type === 'error' ? (
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
-              ) : (
-                <Info className="mt-0.5 h-4 w-4 shrink-0 text-accentGlow" />
-              )}
-              <div className="min-w-0 flex-1">
-                <p className="font-semibold text-white">{toast.title}</p>
-                <p className="mt-0.5 text-slate-300">{toast.message}</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => dismissToast(toast.id)}
-                className="text-slate-400 hover:text-white"
+          {toasts.map((toast) => {
+            const isClickable = toast.action === 'open-settings'
+            const handleToastActivate = () => {
+              if (toast.action === 'open-settings') {
+                usePlayerStore.getState().setNowPlayingOpen(false)
+                useLibraryStore.getState().setView('settings')
+                dismissToast(toast.id)
+              }
+            }
+
+            return (
+              <div
+                key={toast.id}
+                role={isClickable ? 'button' : undefined}
+                tabIndex={isClickable ? 0 : undefined}
+                onClick={isClickable ? handleToastActivate : undefined}
+                onKeyDown={
+                  isClickable
+                    ? (e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault()
+                          handleToastActivate()
+                        }
+                      }
+                    : undefined
+                }
+                className={`pointer-events-auto flex items-start gap-2.5 rounded-xl glass-elevated p-3 text-xs shadow-2xl transition-colors ${
+                  toast.type === 'error' ? 'border-rose-500/40' : 'border-accent/40'
+                } ${isClickable ? 'cursor-pointer hover:border-accent/70 hover:bg-white/[0.08]' : ''}`}
               >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          ))}
+                {toast.type === 'error' ? (
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
+                ) : (
+                  <Info className="mt-0.5 h-4 w-4 shrink-0 text-accentGlow" />
+                )}
+                <div className="min-w-0 flex-1">
+                  <p className="font-semibold text-white">{toast.title}</p>
+                  <p className="mt-0.5 text-slate-300">{toast.message}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    dismissToast(toast.id)
+                  }}
+                  aria-label="Dismiss notification"
+                  className="text-slate-400 hover:text-white"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            )
+          })}
         </div>
       )}
     </div>

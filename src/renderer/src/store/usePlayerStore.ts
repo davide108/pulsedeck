@@ -43,6 +43,8 @@ export interface ToastMessage {
   type: 'error' | 'info'
   title: string
   message: string
+  action?: 'open-settings'
+  durationMs?: number
 }
 
 export function computeAlignedBeatgridOffset(currentTimeSec: number, bpm: number | null): number {
@@ -790,13 +792,17 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
           get().pushToast({
             type: 'info',
             title: `Update Available (v${nextUpdate.latestVersion ?? ''})`,
-            message: 'Open Settings to download and install the latest PulseDeck release.'
+            message: 'Click to open Settings and download the latest PulseDeck release.',
+            action: 'open-settings',
+            durationMs: 8000
           })
         } else if (nextUpdate.status === 'downloaded' && prevStatus !== 'downloaded') {
           get().pushToast({
             type: 'info',
             title: 'Update Ready to Install',
-            message: `PulseDeck v${nextUpdate.latestVersion ?? ''} downloaded. Restart from Settings to install.`
+            message: `PulseDeck v${nextUpdate.latestVersion ?? ''} downloaded. Click to open Settings and restart.`,
+            action: 'open-settings',
+            durationMs: 8000
           })
         }
       })
@@ -1871,7 +1877,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
       }))
       setTimeout(() => {
         get().dismissToast(id)
-      }, 4500)
+      }, toast.durationMs ?? 4500)
     },
 
     dismissToast: (id) => {

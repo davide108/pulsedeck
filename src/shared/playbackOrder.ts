@@ -231,3 +231,85 @@ export function resolveNormalPreviousTrack(
 
   return { prevTrack: null, consumedHistory: false }
 }
+
+export interface ResolveUpcomingTracksParams {
+  orderedTracks: TrackRecord[]
+  shuffleOrderIds: number[]
+  currentTrackId: number | null
+  shuffle: boolean
+  repeatMode: RepeatMode
+  count: number
+  excludeTrackIds?: number[]
+  rng?: () => number
+}
+
+export interface ResolveUpcomingTracksResult {
+  tracks: TrackRecord[]
+  nextShuffleOrderIds?: number[]
+}
+
+/**
+ * Resolves the upcoming tracks for normal (non-Auto-Mix) playback in the exact
+ * order they will play next, respecting active playback context, Shuffle, and Repeat.
+ */
+export function resolveNormalUpcomingTracks(
+  params: ResolveUpcomingTracksParams
+): ResolveUpcomingTracksResult {
+  const {
+    orderedTracks,
+    shuffleOrderIds,
+    currentTrackId,
+    shuffle,
+    repeatMode,
+    count,
+    excludeTrackIds = [],
+    rng = Math.random
+  } = params
+
+  if (orderedTracks.length === 0 || count <= 0) {
+    return { tracks: [] }
+  }
+
+  const { activeList, orderIds } = buildActiveList(
+    orderedTracks,
+    shuffleOrderIds,
+    currentTrackId,
+    shuffle,
+    rng
+  )
+
+  if (activeList.length === 0) {
+    return { tracks: [], nextShuffleOrderIds: shuffle ? orderIds : undefined }
+  }
+
+  const excludeSet = new Set<number>(excludeTrackIds)
+  if (currentTrackId !== null && activeList.length > 1) {
+    excludeSet.add(currentTrackId)
+  }
+
+  const idx = currentTrackId !== null ? activeList.findIndex((t) => t.id === currentTrackId) : -1
+  const startIdx = idx === -1 ? 0 : idx + 1
+  const upcoming: TrackRecord[] = []
+  const seen = new Set<number>()
+
+  for (let i = startIdx; i < activeList.length && upcoming.length < count; i++) {
+    const track = activeList[i]
+    if (excludeSet.has(track.id) || seen.has(track.id)) continue
+    seen.add(track.id)
+    upcoming.push(track)
+  }
+
+  if (repeatMode === 'all' && upcoming.length < count && idx > 0) {
+    for (let i = 0; i < idx && upcoming.length < count; i++) {
+      const track = activeList[i]
+      if (excludeSet.has(track.id) || seen.has(track.id)) continue
+      seen.add(track.id)
+      upcoming.push(track)
+    }
+  }
+
+  return {
+    tracks: upcoming,
+    nextShuffleOrderIds: shuffle ? orderIds : undefined
+  }
+}

@@ -10,7 +10,8 @@ import {
 import {
   buildShuffleOrder,
   resolveNormalNextTrack,
-  resolveNormalPreviousTrack
+  resolveNormalPreviousTrack,
+  resolveNormalUpcomingTracks
 } from '../../../shared/playbackOrder'
 import {
   DEFAULT_AUTO_DJ_CONFIG,
@@ -361,10 +362,16 @@ export class TransitionScheduler {
     } else {
       this.shuffleOrderIds = []
     }
+    if (!this.config.enabled) {
+      this.regenerateQueue(true)
+    }
   }
 
   setRepeatMode(mode: RepeatMode): void {
     this.repeatMode = mode
+    if (!this.config.enabled) {
+      this.regenerateQueue(true)
+    }
   }
 
   setPlaybackContext(tracks: TrackRecord[]): void {
@@ -374,6 +381,9 @@ export class TransitionScheduler {
         this.getActivePlaybackList(),
         this.activeTrack?.id ?? null
       )
+    }
+    if (!this.config.enabled) {
+      this.regenerateQueue(true)
     }
   }
 
@@ -493,6 +503,46 @@ export class TransitionScheduler {
   }
 
   private regenerateQueue(deterministic: boolean, excludeIds: number[] = []): void {
+    if (!this.config.enabled) {
+      const excludeSet = new Set<number>(excludeIds)
+      const lockedItems = this.queue.filter(
+        (item) => item.locked && !excludeSet.has(item.track.id)
+      )
+      for (const item of lockedItems) {
+        excludeSet.add(item.track.id)
+      }
+
+      const remainingSlots = Math.max(0, QUEUE_TARGET_COUNT - lockedItems.length)
+      const resolved = resolveNormalUpcomingTracks({
+        orderedTracks: this.getActivePlaybackList(),
+        shuffleOrderIds: this.shuffleOrderIds,
+        currentTrackId: this.activeTrack?.id ?? null,
+        shuffle: this.shuffle,
+        repeatMode: this.repeatMode,
+        count: remainingSlots,
+        excludeTrackIds: Array.from(excludeSet)
+      })
+      if (resolved.nextShuffleOrderIds) {
+        this.shuffleOrderIds = resolved.nextShuffleOrderIds
+      }
+
+      const normalItems: AutoDjQueueItem[] = resolved.tracks.map((track) => ({
+        track,
+        locked: false,
+        score: 0,
+        bpmScore: 0,
+        harmonicScore: 0,
+        flowScore: 0,
+        matchReason: this.shuffle ? 'Shuffle' : 'Up Next',
+        tempoRelation: 'free',
+        harmonicRelation: 'Unknown Key'
+      }))
+
+      this.queue = [...lockedItems, ...normalItems]
+      this.emitQueue()
+      return
+    }
+
     const candidates = this.getScopedCandidates()
     const lockedSlots = this.queue.map((item) => (item.locked ? item : null))
     const anchor = this.activeTrack ?? this.session.anchor
