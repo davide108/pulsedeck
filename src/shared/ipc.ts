@@ -15,6 +15,8 @@ import type {
   PlayHistoryInput,
   PlayHistoryRecord,
   PlaylistRecord,
+  PlaylistSyncSessionState,
+  PlaylistSyncSource,
   SaveLyricsInput,
   ScanProgressEvent,
   TrackAnalysisPayload,
@@ -100,6 +102,10 @@ export const IPC_CHANNELS = {
   PARTY_TV_SPECTRUM: 'party:tv-spectrum',
   PARTY_TV_COMMAND: 'party:tv-command',
 
+  SYNC_GET_STATE: 'sync:get-state',
+  SYNC_START_PLAYLIST: 'sync:start-playlist',
+  SYNC_STOP: 'sync:stop',
+
   EVENT_SCAN_PROGRESS: 'library:scanProgress',
   EVENT_TRACKS_CHANGED: 'library:tracksChanged',
   EVENT_MEDIA_COMMAND: 'media:command',
@@ -109,7 +115,8 @@ export const IPC_CHANNELS = {
   EVENT_PARTY_TV_STATE: 'event:party-tv-state',
   EVENT_PARTY_PLAYBACK: 'event:party-playback',
   EVENT_PARTY_SPECTRUM: 'event:party-spectrum',
-  EVENT_PARTY_TV_COMMAND: 'event:party-tv-command'
+  EVENT_PARTY_TV_COMMAND: 'event:party-tv-command',
+  EVENT_SYNC_STATE: 'event:sync-state'
 } as const
 
 export type IpcChannel = (typeof IPC_CHANNELS)[keyof typeof IPC_CHANNELS]
@@ -200,6 +207,11 @@ export interface IpcApi {
     sendTvSpectrum: (bins: number[]) => void
     sendTvCommand: (command: PartyTvCommand) => void
   }
+  sync: {
+    getState: () => Promise<PlaylistSyncSessionState>
+    startPlaylist: (source: PlaylistSyncSource) => Promise<PlaylistSyncSessionState>
+    stop: () => Promise<PlaylistSyncSessionState>
+  }
   events: {
     onScanProgress: (callback: (event: ScanProgressEvent) => void) => () => void
     onTracksChanged: (callback: () => void) => () => void
@@ -211,5 +223,6 @@ export interface IpcApi {
     onPartyPlayback: (callback: (snapshot: PartyPlaybackSnapshot) => void) => () => void
     onPartySpectrum: (callback: (bins: number[]) => void) => () => void
     onPartyTvCommand: (callback: (command: PartyTvCommand) => void) => () => void
+    onSyncState: (callback: (state: PlaylistSyncSessionState) => void) => () => void
   }
 }

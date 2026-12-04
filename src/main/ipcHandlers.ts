@@ -12,6 +12,7 @@ import type {
   PartySettings,
   PartyTvCommand,
   PlayHistoryInput,
+  PlaylistSyncSource,
   SaveLyricsInput,
   TrackAnalysisPayload,
   TrackHotCue,
@@ -25,6 +26,7 @@ import type { ArtworkCache } from './scanner/artworkCache'
 import type { FolderScanner } from './scanner/folderScanner'
 import type { FolderWatcher } from './scanner/folderWatcher'
 import { extractTrackMetadata, inspectTrackFile } from './scanner/metadata'
+import type { PlaylistSyncService } from './sync/playlistSyncService'
 import type { UpdateService } from './updater/updateService'
 
 const MAX_LYRICS_IMPORT_BYTES = 1024 * 1024
@@ -56,6 +58,7 @@ export interface IpcHandlerDeps {
   lyricsService: LyricsService
   updateService: UpdateService
   partyService: PartyService
+  playlistSyncService: PlaylistSyncService
   getMainWindow: () => BrowserWindow | null
   windowController: WindowController
   partyTvController: PartyTvController
@@ -75,6 +78,7 @@ export function registerIpcHandlers(deps: IpcHandlerDeps): void {
     lyricsService,
     updateService,
     partyService,
+    playlistSyncService,
     getMainWindow,
     windowController,
     partyTvController,
@@ -447,4 +451,10 @@ export function registerIpcHandlers(deps: IpcHandlerDeps): void {
       partyTvController.forwardCommandToMain(command)
     }
   })
+
+  ipcMain.handle(IPC_CHANNELS.SYNC_GET_STATE, () => playlistSyncService.getState())
+  ipcMain.handle(IPC_CHANNELS.SYNC_START_PLAYLIST, (_event, source: PlaylistSyncSource) =>
+    playlistSyncService.startPlaylist(source)
+  )
+  ipcMain.handle(IPC_CHANNELS.SYNC_STOP, () => playlistSyncService.stop())
 }

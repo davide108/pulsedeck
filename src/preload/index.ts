@@ -12,6 +12,8 @@ import type {
   PartySettings,
   PartyTvCommand,
   PlayHistoryInput,
+  PlaylistSyncSessionState,
+  PlaylistSyncSource,
   SaveLyricsInput,
   ScanProgressEvent,
   TrackAnalysisPayload,
@@ -145,6 +147,13 @@ const api: IpcApi = {
     }
   },
 
+  sync: {
+    getState: () => ipcRenderer.invoke(IPC_CHANNELS.SYNC_GET_STATE),
+    startPlaylist: (source: PlaylistSyncSource) =>
+      ipcRenderer.invoke(IPC_CHANNELS.SYNC_START_PLAYLIST, source),
+    stop: () => ipcRenderer.invoke(IPC_CHANNELS.SYNC_STOP)
+  },
+
   events: {
     onScanProgress: (callback: (event: ScanProgressEvent) => void) => {
       const listener = (_event: IpcRendererEvent, payload: ScanProgressEvent): void => {
@@ -243,6 +252,16 @@ const api: IpcApi = {
       ipcRenderer.on(IPC_CHANNELS.EVENT_PARTY_TV_COMMAND, listener)
       return () => {
         ipcRenderer.removeListener(IPC_CHANNELS.EVENT_PARTY_TV_COMMAND, listener)
+      }
+    },
+
+    onSyncState: (callback: (state: PlaylistSyncSessionState) => void) => {
+      const listener = (_event: IpcRendererEvent, state: PlaylistSyncSessionState): void => {
+        callback(state)
+      }
+      ipcRenderer.on(IPC_CHANNELS.EVENT_SYNC_STATE, listener)
+      return () => {
+        ipcRenderer.removeListener(IPC_CHANNELS.EVENT_SYNC_STATE, listener)
       }
     }
   }

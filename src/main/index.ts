@@ -32,6 +32,7 @@ import { registerMediaProtocol, registerMediaScheme } from './protocol'
 import { createArtworkCache } from './scanner/artworkCache'
 import { createFolderScanner, type FolderScanner } from './scanner/folderScanner'
 import { createFolderWatcher, type FolderWatcher } from './scanner/folderWatcher'
+import { PlaylistSyncService } from './sync/playlistSyncService'
 import { createUpdateService } from './updater/updateService'
 
 const DEFAULT_WIDTH = 1360
@@ -522,6 +523,14 @@ if (gotSingleInstanceLock) {
       onTracksChanged: emitTracksChanged
     })
 
+    const playlistSyncService = new PlaylistSyncService({
+      repos,
+      artworkCache,
+      onStateChanged: (syncState) => {
+        sendToRenderer(IPC_CHANNELS.EVENT_SYNC_STATE, syncState)
+      }
+    })
+
     const partyTvController: PartyTvController = {
       openTvWindow: () => openPartyTvWindow(),
       closeTvWindow: () => closePartyTvWindow(),
@@ -633,6 +642,7 @@ if (gotSingleInstanceLock) {
       lyricsService,
       updateService,
       partyService,
+      playlistSyncService,
       getMainWindow: () => mainWindow,
       windowController,
       partyTvController,
@@ -679,6 +689,7 @@ if (gotSingleInstanceLock) {
         tracksChangedTimer = null
       }
       closePartyTvWindow()
+      await playlistSyncService.shutdown()
       await partyService.shutdown()
       await watcher.closeAll()
       try {

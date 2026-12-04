@@ -8,15 +8,17 @@ import {
   Pencil,
   Play,
   Radio,
+  Smartphone,
   Trash2,
   TrendingUp,
   X
 } from 'lucide-react'
 import { FilterBar } from '@/components/library/FilterBar'
+import { PlaylistSyncModal } from '@/components/library/PlaylistSyncModal'
 import { TrackTable, type PlaylistTrackActions } from '@/components/library/TrackTable'
 import { useLibraryStore } from '@/store/useLibraryStore'
 import { usePlayerStore } from '@/store/usePlayerStore'
-import type { SmartViewId } from '@shared/types'
+import type { PlaylistSyncSource, SmartViewId } from '@shared/types'
 
 const SMART_VIEW_META: Record<
   SmartViewId,
@@ -71,6 +73,7 @@ export function PlaylistView() {
   const [editing, setEditing] = useState(false)
   const [draftName, setDraftName] = useState('')
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [syncSource, setSyncSource] = useState<PlaylistSyncSource | null>(null)
 
   useEffect(() => {
     setEditing(false)
@@ -120,17 +123,28 @@ export function PlaylistView() {
           {tracks.length > 0 && (
             <div className="flex items-center gap-2">
               {isLikedView && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    updateAutoDjConfig({ enabled: true, scope: { type: 'liked' } })
-                    void playTrack(tracks[0], tracks)
-                  }}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-accent/35 bg-accent/15 px-3.5 text-xs font-semibold text-white hover:bg-accent/25 transition-colors"
-                >
-                  <Radio className="h-3.5 w-3.5 text-accentGlow" />
-                  <span>Auto-DJ Liked</span>
-                </button>
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setSyncSource({ type: 'liked' })}
+                    title="Send Liked Songs playlist & missing tracks to PulseDeck Mobile over Wi-Fi"
+                    className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.06] px-3.5 text-xs font-semibold text-white hover:bg-white/15 transition-colors"
+                  >
+                    <Smartphone className="h-3.5 w-3.5 text-accentGlow" />
+                    <span>Send to Mobile</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      updateAutoDjConfig({ enabled: true, scope: { type: 'liked' } })
+                      void playTrack(tracks[0], tracks)
+                    }}
+                    className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-accent/35 bg-accent/15 px-3.5 text-xs font-semibold text-white hover:bg-accent/25 transition-colors"
+                  >
+                    <Radio className="h-3.5 w-3.5 text-accentGlow" />
+                    <span>Auto-DJ Liked</span>
+                  </button>
+                </>
               )}
               <button
                 type="button"
@@ -157,6 +171,7 @@ export function PlaylistView() {
                   : 'Add a music folder to see newly indexed tracks.'
           }
         />
+        <PlaylistSyncModal source={syncSource} onClose={() => setSyncSource(null)} />
       </div>
     )
   }
@@ -287,6 +302,15 @@ export function PlaylistView() {
             <>
               <button
                 type="button"
+                onClick={() => setSyncSource({ type: 'playlist', playlistId: playlist.id })}
+                title="Send playlist & missing tracks to PulseDeck Mobile over Wi-Fi"
+                className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.06] px-3.5 text-xs font-semibold text-white hover:bg-white/15 transition-colors"
+              >
+                <Smartphone className="h-3.5 w-3.5 text-accentGlow" />
+                <span>Send to Mobile</span>
+              </button>
+              <button
+                type="button"
                 onClick={() => void handleMixPlaylistWithAutoDj()}
                 className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-accent/35 bg-accent/15 px-3.5 text-xs font-semibold text-white hover:bg-accent/25 transition-colors"
               >
@@ -340,6 +364,7 @@ export function PlaylistView() {
         emptyTitle="Playlist Is Empty"
         emptyDescription="Right-click any track in your library and choose Add to Playlist."
       />
+      <PlaylistSyncModal source={syncSource} onClose={() => setSyncSource(null)} />
     </div>
   )
 }

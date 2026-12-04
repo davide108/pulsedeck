@@ -537,6 +537,72 @@ export interface PartySessionState {
   lastRecap: PartySessionRecap | null
 }
 
+export type PlaylistSyncSource =
+  | { type: 'playlist'; playlistId: number }
+  | { type: 'liked' }
+
+export interface PlaylistSyncTrackItem {
+  index: number
+  trackId: number
+  filename: string
+  format: string
+  mimeType: string
+  fileSize: number
+  title: string
+  artist: string
+  album: string
+  albumArtist: string | null
+  genre: string | null
+  year: number | null
+  trackNumber: number | null
+  duration: number
+  hasArtwork: boolean
+  downloadPath: string
+  artworkPath: string | null
+}
+
+export interface PlaylistSyncManifest {
+  protocolVersion: 1
+  sessionId: string
+  hostName: string
+  sourceType: 'playlist' | 'liked'
+  playlistName: string
+  description: string | null
+  totalTracks: number
+  totalBytes: number
+  tracks: PlaylistSyncTrackItem[]
+}
+
+export interface PlaylistSyncCompletionReport {
+  matchedCount: number
+  downloadedCount: number
+  skippedCount: number
+  deviceName: string | null
+  completedAt: number
+}
+
+export interface PlaylistSyncSessionState {
+  active: boolean
+  sessionId: string | null
+  source: PlaylistSyncSource | null
+  playlistName: string | null
+  totalTracks: number
+  totalBytes: number
+  port: number | null
+  primaryUrl: string | null
+  syncUrl: string | null
+  allUrls: string[]
+  qrSvgDataUrl: string | null
+  pin: string
+  token: string
+  manifestFetchedCount: number
+  transferredTrackIds: number[]
+  bytesSent: number
+  currentTransferTrackTitle: string | null
+  lastClientActivityAt: number | null
+  completion: PlaylistSyncCompletionReport | null
+}
+
 export interface AppSettings {
   volume: number
   muted: boolean
