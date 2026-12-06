@@ -15,9 +15,7 @@ Security fixes are applied to the latest minor release line on `main`:
 
 Please **do not** report security vulnerabilities through public GitHub issues.
 
-Instead, report them privately using one of these channels:
-1. **GitHub Private Vulnerability Reporting** (Security tab → *Report a vulnerability* on `davide108/pulsedeck`), or
-2. **Email:** `davide.angeli66@gmail.com` with the subject `[PulseDeck Security] <short summary>`.
+Instead, report them privately using **GitHub Private Vulnerability Reporting** (Security tab → *Report a vulnerability* on `davide108/pulsedeck`, or directly via https://github.com/davide108/pulsedeck/security/advisories/new).
 
 Include as much detail as possible:
 - Affected PulseDeck version and OS

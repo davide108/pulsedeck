@@ -6,7 +6,7 @@
   "main": "./out/main/index.js",
   "homepage": "https://github.com/davide108/pulsedeck",
   "repository": "https://github.com/davide108/pulsedeck",
-  "author": "davide108 <davide.angeli66@gmail.com>",
+  "author": "davide108",
   "license": "MIT",
   "scripts": {
     "dev": "electron-vite dev",
@@ -75,7 +75,7 @@
     "linux": {
       "category": "Audio",
       "icon": "resources/icon.png",
-      "maintainer": "davide108 <davide.angeli66@gmail.com>",
+      "maintainer": "davide108 <davide108@users.noreply.github.com>",
       "artifactName": "${productName}-${version}-linux-${arch}.${ext}",
       "desktop": {
         "entry": {
