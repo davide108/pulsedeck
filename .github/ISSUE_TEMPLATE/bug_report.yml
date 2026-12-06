@@ -1,0 +1,65 @@
+name: Bug Report
+description: Report a bug or unexpected behavior in PulseDeck
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a bug! Please check [existing issues](https://github.com/davide108/pulsedeck/issues) first to see if it has already been reported.
+
+  - type: input
+    id: version
+    attributes:
+      label: PulseDeck Version
+      description: Found in Settings → Software Updates
+      placeholder: e.g. 1.7.0
+    validations:
+      required: true
+
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating System & Package
+      options:
+        - Windows (Installer .exe)
+        - Windows (Portable .exe)
+        - macOS (Apple Silicon .dmg)
+        - macOS (Intel .dmg)
+        - Linux (.AppImage)
+        - Linux (.deb)
+        - Linux (.rpm)
+        - Built from source
+    validations:
+      required: true
+
+  - type: input
+    id: environment
+    attributes:
+      label: OS Version / Hardware (optional)
+      placeholder: e.g. Windows 11 24H2, macOS 15.2, Linux Mint 22.3 X11, 4K 150% scaling
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Clear description of the bug and what you expected to happen instead.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      placeholder: |
+        1. Open DJ Booth...
+        2. Load a track...
+        3. Click / drag...
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Screenshots or Logs (optional)
+      description: Paste any DevTools console errors, terminal output, or drag-and-drop screenshots here.

@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: PulseDeck Wiki & Troubleshooting
+    url: https://github.com/davide108/pulsedeck/wiki
+    about: Check installation steps, shortcuts, Party Mode setup, and FAQs.
+  - name: Security Policy
+    url: https://github.com/davide108/pulsedeck/security/policy
+    about: Report security vulnerabilities privately instead of opening a public issue.

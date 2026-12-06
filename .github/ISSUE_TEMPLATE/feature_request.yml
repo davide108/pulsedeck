@@ -1,0 +1,42 @@
+name: Feature Request
+description: Suggest an idea or improvement for PulseDeck
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: Feature Summary
+      description: A short, clear description of what you would like to see added or improved.
+    validations:
+      required: true
+
+  - type: textarea
+    id: use-case
+    attributes:
+      label: Problem or Use Case
+      description: What workflow or pain point does this solve?
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area of PulseDeck
+      options:
+        - Library & Playback
+        - DJ Booth & Auto-Mix
+        - Party Mode (LAN Crowd DJ) / Party TV
+        - Wi-Fi Playlist Sync (Mobile)
+        - Lyrics & Metadata Editor
+        - Settings & UI
+        - Packaging & Updates
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: details
+    attributes:
+      label: Additional Details (optional)
+      description: Any mockups, keyboard shortcuts, or edge cases to consider.
