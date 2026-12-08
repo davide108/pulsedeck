@@ -60,16 +60,22 @@ export function NowPlayingOverlay() {
   const currentTime = activeDeck.currentTime || 0
 
   return (
-    <div className="fixed inset-x-0 top-11 bottom-0 z-40 flex flex-col overflow-hidden bg-obsidian/95 accent-ambient-bg backdrop-blur-3xl">
+    <div
+      className={`fixed inset-x-0 top-11 z-40 flex flex-col overflow-hidden bg-[#090A0F] ${
+        tab === 'lyrics' ? 'bottom-[88px] border-b border-white/[0.08]' : 'bottom-0'
+      }`}
+    >
+      <div className="pointer-events-none absolute inset-0 accent-ambient-bg" aria-hidden="true" />
+
       {/* Top Overlay Header */}
-      <div className="flex items-center justify-between border-b border-white/[0.07] px-6 py-3">
-        <div className="inline-flex rounded-xl border border-white/10 bg-black/30 p-1">
+      <div className="relative z-10 flex items-center justify-between border-b border-white/[0.07] px-6 py-3">
+        <div className="inline-flex rounded-xl border border-white/10 bg-surfaceInset/90 p-1">
           <button
             type="button"
             onClick={() => setNowPlayingTab('visualizer')}
-            className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-all ${
+            className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
               tab === 'visualizer'
-                ? 'bg-accent text-white shadow-glow'
+                ? 'bg-accent text-white'
                 : 'text-slate-400 hover:text-white'
             }`}
           >
@@ -80,9 +86,9 @@ export function NowPlayingOverlay() {
           <button
             type="button"
             onClick={() => setNowPlayingTab('lyrics')}
-            className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-all ${
+            className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
               tab === 'lyrics'
-                ? 'bg-accent text-white shadow-glow'
+                ? 'bg-accent text-white'
                 : 'text-slate-400 hover:text-white'
             }`}
           >
@@ -100,7 +106,7 @@ export function NowPlayingOverlay() {
               aria-label={
                 activeTrack.isLiked ? 'Remove from Liked Songs' : 'Save to Liked Songs'
               }
-              className={`inline-flex h-8 items-center gap-1.5 rounded-xl border px-3 text-xs transition-colors ${
+              className={`inline-flex h-8 items-center gap-1.5 rounded-xl border px-3 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                 activeTrack.isLiked
                   ? 'border-rose-500/40 bg-rose-500/15 text-rose-300 hover:bg-rose-500/25'
                   : 'border-white/10 bg-white/[0.04] text-slate-300 hover:bg-white/10 hover:text-white'
@@ -118,7 +124,7 @@ export function NowPlayingOverlay() {
               type="button"
               onClick={() => useLibraryStore.getState().openTrackInfo(activeTrack)}
               title="Track Info & Edit Metadata (I)"
-              className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.04] px-3 text-xs text-slate-300 hover:bg-white/10 hover:text-white transition-colors"
+              className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.04] px-3 text-xs text-slate-300 hover:bg-white/10 hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             >
               <Info className="h-3.5 w-3.5" />
               <span>Track Info</span>
@@ -129,7 +135,7 @@ export function NowPlayingOverlay() {
             type="button"
             onClick={() => void setMiniPlayer(true)}
             title="Switch to Mini-Player"
-            className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.04] px-3 text-xs text-slate-300 hover:bg-white/10 hover:text-white transition-colors"
+            className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.04] px-3 text-xs text-slate-300 hover:bg-white/10 hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
             <PictureInPicture2 className="h-3.5 w-3.5" />
             <span>Mini-Player</span>
@@ -139,7 +145,7 @@ export function NowPlayingOverlay() {
             type="button"
             onClick={() => setNowPlayingOpen(false)}
             title="Close overlay (Esc)"
-            className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.05] px-3 text-xs font-medium text-slate-200 hover:bg-white/10 hover:text-white transition-colors"
+            className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.05] px-3 text-xs font-medium text-slate-200 hover:bg-white/10 hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
             <ChevronDown className="h-4 w-4" />
             <span>Minimize</span>
@@ -148,11 +154,11 @@ export function NowPlayingOverlay() {
       </div>
 
       {/* Main Content Split */}
-      <div className="flex flex-1 overflow-hidden">
+      <div className="relative z-10 flex flex-1 overflow-hidden">
         {/* Left Stage */}
         <div
-          className={`flex-1 p-6 ${
-            tab === 'lyrics' ? 'flex flex-col overflow-hidden' : 'overflow-y-auto'
+          className={`flex-1 ${
+            tab === 'lyrics' ? 'flex flex-col overflow-hidden px-6 py-4' : 'overflow-y-auto p-6'
           }`}
         >
           {tab === 'lyrics' ? (
@@ -162,24 +168,17 @@ export function NowPlayingOverlay() {
               {/* Centerpiece Artwork + Track Info + DSP Pills */}
               <div className="flex flex-col items-center gap-6 pt-2 md:flex-row md:items-end">
                 <div className="relative shrink-0">
-                  <div
-                    className="absolute -inset-4 rounded-3xl opacity-45 blur-2xl transition-opacity duration-500"
-                    style={{
-                      background:
-                        'radial-gradient(circle, rgb(var(--accent-rgb) / 0.65), rgb(var(--accent-glow-rgb) / 0.35), transparent 70%)'
-                    }}
-                  />
                   <ArtworkCover
                     artworkPath={activeTrack?.artworkPath}
                     alt={activeTrack?.album || 'Now Playing'}
-                    className="relative h-56 w-56 shadow-2xl md:h-64 md:w-64"
+                    className="relative h-56 w-56 shadow-2xl ring-1 ring-white/10 md:h-64 md:w-64"
                     iconClassName="h-20 w-20"
                     roundedClassName="rounded-3xl"
                   />
                 </div>
 
                 <div className="min-w-0 flex-1 text-center md:text-left">
-                  <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.05] px-3 py-1 text-[10px] font-semibold uppercase tracking-widest text-accentGlow">
+                  <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.05] px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-accentGlow">
                     <Radio className="h-3 w-3" />
                     <span>
                       Deck {telemetry.activeDeckId} ·{' '}
@@ -214,7 +213,7 @@ export function NowPlayingOverlay() {
                         <Gauge className="h-3.5 w-3.5 text-accentGlow" />
                         <span>{formatBpm(activeTrack.bpm)} BPM</span>
                         {activeTrack.bpmSource && (
-                          <span className="text-[9px] uppercase text-slate-400">
+                          <span className="text-[11px] uppercase text-slate-400">
                             ({activeTrack.bpmSource})
                           </span>
                         )}
@@ -228,7 +227,7 @@ export function NowPlayingOverlay() {
                       />
 
                       <div className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.05] px-2.5 py-1">
-                        <span className="text-[10px] uppercase tracking-wider text-slate-400">
+                        <span className="text-[11px] uppercase tracking-wider text-slate-400">
                           Energy
                         </span>
                         <EnergyMeter energy={activeTrack.energy} size="md" />
@@ -249,12 +248,12 @@ export function NowPlayingOverlay() {
               </div>
 
               {/* 60fps AnalyserNode Spectrum Visualizer */}
-              <div className="rounded-2xl glass-panel p-4">
+              <div className="rounded-2xl border border-white/[0.08] bg-surface/65 p-4">
                 <SpectrumVisualizer height={116} barCount={64} />
               </div>
 
               {/* Full Scrubber + Transport */}
-              <div className="rounded-2xl glass-panel p-4 space-y-3">
+              <div className="space-y-3 rounded-2xl border border-white/[0.08] bg-surface/65 p-4">
                 <div className="flex items-center gap-3">
                   <span className="w-11 text-right font-mono text-xs tabular-nums text-slate-400">
                     {formatDuration(currentTime)}
@@ -281,7 +280,7 @@ export function NowPlayingOverlay() {
                     onClick={toggleShuffle}
                     title={shuffle ? 'Shuffle: On (S)' : 'Shuffle: Off (S)'}
                     aria-label="Toggle shuffle"
-                    className={`flex h-9 w-9 items-center justify-center rounded-full border transition-colors ${
+                    className={`flex h-9 w-9 items-center justify-center rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                       shuffle
                         ? 'border-accent/45 bg-accent/20 text-accentGlow'
                         : 'border-white/10 bg-white/[0.04] text-slate-400 hover:bg-white/10 hover:text-white'
@@ -293,7 +292,9 @@ export function NowPlayingOverlay() {
                   <button
                     type="button"
                     onClick={() => void previousTrack()}
-                    className="flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-white/[0.04] text-slate-200 hover:bg-white/10 hover:text-white transition-colors"
+                    title="Previous track"
+                    aria-label="Previous track"
+                    className="flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-white/[0.04] text-slate-200 hover:bg-white/10 hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                   >
                     <SkipBack className="h-4 w-4" />
                   </button>
@@ -301,7 +302,9 @@ export function NowPlayingOverlay() {
                   <button
                     type="button"
                     onClick={() => void togglePlayPause()}
-                    className="flex h-12 w-12 items-center justify-center rounded-full bg-accent text-white shadow-glow hover:brightness-110 active:scale-95 transition-all"
+                    title={isPlaying ? 'Pause (Space)' : 'Play (Space)'}
+                    aria-label={isPlaying ? 'Pause' : 'Play'}
+                    className="flex h-12 w-12 items-center justify-center rounded-full bg-accent text-white hover:brightness-110 active:scale-95 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                   >
                     {isPlaying ? (
                       <Pause className="h-5 w-5" />
@@ -313,7 +316,9 @@ export function NowPlayingOverlay() {
                   <button
                     type="button"
                     onClick={() => void skipNext()}
-                    className="flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-white/[0.04] text-slate-200 hover:bg-white/10 hover:text-white transition-colors"
+                    title="Next track"
+                    aria-label="Next track"
+                    className="flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-white/[0.04] text-slate-200 hover:bg-white/10 hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                   >
                     <SkipForward className="h-4 w-4" />
                   </button>
@@ -323,7 +328,7 @@ export function NowPlayingOverlay() {
                     onClick={cycleRepeatMode}
                     title={`Repeat: ${repeatMode} (R)`}
                     aria-label={`Repeat mode: ${repeatMode}`}
-                    className={`flex h-9 w-9 items-center justify-center rounded-full border transition-colors ${
+                    className={`flex h-9 w-9 items-center justify-center rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                       repeatMode !== 'off'
                         ? 'border-accent/45 bg-accent/20 text-accentGlow'
                         : 'border-white/10 bg-white/[0.04] text-slate-400 hover:bg-white/10 hover:text-white'
@@ -339,14 +344,14 @@ export function NowPlayingOverlay() {
                   <button
                     type="button"
                     onClick={toggleAutoDj}
-                    className={`ml-1 inline-flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold transition-all ${
+                    className={`ml-1 inline-flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                       autoDjEnabled
-                        ? 'border-accent/50 bg-accent/20 text-white shadow-glow'
+                        ? 'border-accent/50 bg-accent/20 text-white'
                         : 'border-white/10 bg-white/[0.04] text-slate-300 hover:text-white'
                     }`}
                   >
                     <Radio
-                      className={`h-3.5 w-3.5 ${autoDjEnabled ? 'text-accentGlow animate-pulse' : ''}`}
+                      className={`h-3.5 w-3.5 ${autoDjEnabled ? 'text-accentGlow' : ''}`}
                     />
                     <span>Auto-Mix</span>
                   </button>
@@ -355,7 +360,7 @@ export function NowPlayingOverlay() {
                     <button
                       type="button"
                       onClick={() => void triggerManualCrossfade()}
-                      className="inline-flex h-9 items-center gap-2 rounded-full border border-accent/40 bg-accent/15 px-4 text-xs font-semibold text-white hover:bg-accent/25 transition-colors"
+                      className="inline-flex h-9 items-center gap-2 rounded-full border border-accent/40 bg-accent/15 px-4 text-xs font-semibold text-white hover:bg-accent/25 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                     >
                       <Wand2 className="h-3.5 w-3.5 text-accentGlow" />
                       <span>Mix Next</span>

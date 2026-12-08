@@ -8,22 +8,27 @@ export function renderGuestWebAppHtml(): string {
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#090A0F" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0A0B0F" />
   <title>PulseDeck Party</title>
   <style>
     :root {
       color-scheme: dark;
-      --bg: #090A0F;
-      --surface: #0D0F17;
-      --card: rgba(255, 255, 255, 0.045);
-      --card-border: rgba(255, 255, 255, 0.10);
+      --bg: #0A0B0F;
+      --surface: #12151E;
+      --surface-raised: #181C28;
+      --border: rgba(255, 255, 255, 0.09);
+      --border-strong: rgba(255, 255, 255, 0.16);
       --text: #F8FAFC;
+      --text-secondary: #CBD5E1;
       --muted: #94A3B8;
-      --indigo: #6366F1;
-      --sky: #38BDF8;
-      --emerald: #34D399;
-      --amber: #FBBF24;
+      --amber: #F59E0B;
+      --amber-light: #FBBF24;
+      --amber-soft: rgba(245, 158, 11, 0.14);
+      --teal: #14B8A6;
+      --teal-light: #5EEAD4;
+      --teal-soft: rgba(20, 184, 166, 0.16);
+      --emerald: #10B981;
       --rose: #FB7185;
     }
 
@@ -36,13 +41,26 @@ export function renderGuestWebAppHtml(): string {
       margin: 0;
       padding: 0;
       min-height: 100%;
-      background:
-        radial-gradient(circle at 15% -10%, rgba(99, 102, 241, 0.20), transparent 45%),
-        radial-gradient(circle at 85% 0%, rgba(56, 189, 248, 0.14), transparent 40%),
-        var(--bg);
+      background: var(--bg);
       color: var(--text);
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
       -webkit-font-smoothing: antialiased;
+    }
+
+    button:focus-visible,
+    input:focus-visible,
+    [tabindex]:focus-visible {
+      outline: 2px solid var(--amber);
+      outline-offset: 2px;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
     }
 
     .app-shell {
@@ -51,9 +69,7 @@ export function renderGuestWebAppHtml(): string {
       min-height: 100dvh;
       display: flex;
       flex-direction: column;
-      background: rgba(9, 10, 15, 0.72);
-      backdrop-filter: blur(18px);
-      -webkit-backdrop-filter: blur(18px);
+      background: var(--bg);
     }
 
     .header {
@@ -61,10 +77,10 @@ export function renderGuestWebAppHtml(): string {
       top: 0;
       z-index: 20;
       padding: 12px 16px;
-      background: rgba(13, 15, 23, 0.90);
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
-      border-bottom: 1px solid var(--card-border);
+      background: rgba(10, 11, 15, 0.92);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -81,16 +97,17 @@ export function renderGuestWebAppHtml(): string {
     .logo-badge {
       width: 34px;
       height: 34px;
-      border-radius: 11px;
-      background: linear-gradient(135deg, #6366F1, #38BDF8);
+      border-radius: 10px;
+      background: var(--surface-raised);
+      border: 1px solid rgba(245, 158, 11, 0.45);
       display: flex;
       align-items: center;
       justify-content: center;
       font-weight: 800;
       font-size: 12px;
-      color: #FFFFFF;
+      letter-spacing: 0.03em;
+      color: var(--amber-light);
       flex-shrink: 0;
-      box-shadow: 0 4px 14px rgba(99, 102, 241, 0.35);
     }
 
     .brand-text {
@@ -107,7 +124,7 @@ export function renderGuestWebAppHtml(): string {
     }
 
     .brand-sub {
-      font-size: 11px;
+      font-size: 12px;
       color: var(--muted);
       display: flex;
       align-items: center;
@@ -119,34 +136,33 @@ export function renderGuestWebAppHtml(): string {
       width: 7px;
       height: 7px;
       border-radius: 999px;
-      background: var(--emerald);
+      background: var(--teal);
       display: inline-block;
-      box-shadow: 0 0 8px rgba(52, 211, 153, 0.8);
     }
 
     .live-dot.offline {
       background: var(--rose);
-      box-shadow: none;
     }
 
     .nick-pill {
       flex-shrink: 0;
-      border: 1px solid rgba(255, 255, 255, 0.16);
-      background: rgba(255, 255, 255, 0.06);
-      color: #E2E8F0;
+      min-height: 36px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text-secondary);
       border-radius: 999px;
-      padding: 6px 11px;
+      padding: 6px 12px;
       font-size: 12px;
       font-weight: 600;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
-      gap: 4px;
+      gap: 3px;
       max-width: 150px;
     }
 
     .nick-pill span.nick-val {
-      color: #7DD3FC;
+      color: var(--amber-light);
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
@@ -167,9 +183,9 @@ export function renderGuestWebAppHtml(): string {
 
     /* Gate & Modal Cards */
     .gate-card {
-      border-radius: 18px;
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      background: linear-gradient(155deg, rgba(99, 102, 241, 0.16), rgba(13, 15, 23, 0.92));
+      border-radius: 16px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
       padding: 20px 18px;
       display: flex;
       flex-direction: column;
@@ -178,14 +194,15 @@ export function renderGuestWebAppHtml(): string {
     }
 
     .gate-title {
-      font-size: 17px;
+      font-size: 18px;
       font-weight: 700;
       margin: 0;
+      color: #FFFFFF;
     }
 
     .gate-desc {
-      font-size: 12.5px;
-      line-height: 1.45;
+      font-size: 13px;
+      line-height: 1.5;
       color: var(--muted);
       margin: 0;
     }
@@ -207,26 +224,27 @@ export function renderGuestWebAppHtml(): string {
     .text-input {
       width: 100%;
       border-radius: 12px;
-      border: 1px solid rgba(255, 255, 255, 0.16);
-      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--border-strong);
+      background: var(--bg);
       color: #FFFFFF;
-      font-size: 14px;
-      padding: 10px 12px;
-      outline: none;
+      font-size: 16px;
+      padding: 11px 13px;
+      min-height: 44px;
     }
 
     .text-input:focus {
-      border-color: var(--sky);
-      background: rgba(255, 255, 255, 0.08);
+      border-color: var(--amber);
+      background: #0F121A;
     }
 
     .primary-btn {
       border: none;
       border-radius: 12px;
-      background: linear-gradient(135deg, #6366F1, #0EA5E9);
-      color: #FFFFFF;
-      font-size: 13.5px;
+      background: var(--amber);
+      color: #0A0B0F;
+      font-size: 14px;
       font-weight: 700;
+      min-height: 44px;
       padding: 11px 16px;
       cursor: pointer;
     }
@@ -237,13 +255,14 @@ export function renderGuestWebAppHtml(): string {
     }
 
     .secondary-btn {
-      border: 1px solid rgba(255, 255, 255, 0.14);
+      border: 1px solid var(--border-strong);
       border-radius: 10px;
-      background: rgba(255, 255, 255, 0.06);
-      color: #E2E8F0;
-      font-size: 12px;
+      background: var(--surface);
+      color: var(--text-secondary);
+      font-size: 13px;
       font-weight: 600;
-      padding: 8px 12px;
+      min-height: 44px;
+      padding: 9px 14px;
       cursor: pointer;
     }
 
@@ -252,19 +271,19 @@ export function renderGuestWebAppHtml(): string {
       border: 1px solid rgba(251, 113, 133, 0.4);
       background: rgba(251, 113, 133, 0.14);
       color: #FECDD3;
-      padding: 8px 10px;
-      font-size: 12px;
+      padding: 9px 12px;
+      font-size: 12.5px;
     }
 
     /* Now Playing Card */
     .now-playing {
-      border-radius: 18px;
-      border: 1px solid var(--card-border);
-      background: linear-gradient(135deg, rgba(99, 102, 241, 0.18), rgba(255, 255, 255, 0.04) 55%, rgba(56, 189, 248, 0.14));
+      border-radius: 16px;
+      border: 1px solid var(--border);
+      background: var(--surface);
       padding: 14px;
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      gap: 11px;
     }
 
     .np-top {
@@ -274,27 +293,21 @@ export function renderGuestWebAppHtml(): string {
       gap: 8px;
       font-size: 11px;
       font-weight: 700;
-      color: #7DD3FC;
+      color: var(--amber-light);
     }
 
     .np-badge {
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      letter-spacing: 0.05em;
+      letter-spacing: 0.06em;
     }
 
     .np-pulse {
       width: 7px;
       height: 7px;
       border-radius: 999px;
-      background: #38BDF8;
-      animation: pulse 1.6s infinite ease-in-out;
-    }
-
-    @keyframes pulse {
-      0%, 100% { opacity: 1; transform: scale(1); }
-      50% { opacity: 0.45; transform: scale(0.85); }
+      background: var(--amber);
     }
 
     .np-meta-pills {
@@ -302,7 +315,7 @@ export function renderGuestWebAppHtml(): string {
       align-items: center;
       gap: 6px;
       font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      color: #CBD5E1;
+      color: var(--text-secondary);
       font-weight: 600;
     }
 
@@ -315,18 +328,17 @@ export function renderGuestWebAppHtml(): string {
     .art-box {
       width: 58px;
       height: 58px;
-      border-radius: 13px;
-      background: linear-gradient(135deg, #4F46E5, #9333EA, #EC4899);
+      border-radius: 12px;
+      background: var(--surface-raised);
+      border: 1px solid rgba(245, 158, 11, 0.25);
       display: flex;
       align-items: center;
       justify-content: center;
-      color: #FFFFFF;
+      color: var(--amber-light);
       font-size: 20px;
       font-weight: 700;
       flex-shrink: 0;
       overflow: hidden;
-      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
-      border: 1px solid rgba(255, 255, 255, 0.12);
     }
 
     .art-box img {
@@ -342,7 +354,7 @@ export function renderGuestWebAppHtml(): string {
     }
 
     .np-title {
-      font-size: 14.5px;
+      font-size: 15px;
       font-weight: 700;
       color: #FFFFFF;
       white-space: nowrap;
@@ -351,8 +363,8 @@ export function renderGuestWebAppHtml(): string {
     }
 
     .np-artist {
-      font-size: 12.5px;
-      color: #CBD5E1;
+      font-size: 13px;
+      color: var(--text-secondary);
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -360,7 +372,7 @@ export function renderGuestWebAppHtml(): string {
     }
 
     .progress-track {
-      margin-top: 8px;
+      margin-top: 9px;
       height: 5px;
       width: 100%;
       border-radius: 999px;
@@ -372,12 +384,12 @@ export function renderGuestWebAppHtml(): string {
       height: 100%;
       width: 0%;
       border-radius: 999px;
-      background: linear-gradient(90deg, #818CF8, #38BDF8);
+      background: linear-gradient(90deg, var(--amber), var(--teal));
       transition: width 0.35s linear;
     }
 
     .progress-times {
-      margin-top: 4px;
+      margin-top: 5px;
       display: flex;
       justify-content: space-between;
       font-size: 11px;
@@ -400,29 +412,40 @@ export function renderGuestWebAppHtml(): string {
 
     .search-input {
       width: 100%;
-      border-radius: 13px;
-      border: 1px solid rgba(255, 255, 255, 0.15);
-      background: rgba(255, 255, 255, 0.06);
+      border-radius: 12px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
       color: #FFFFFF;
-      font-size: 13px;
-      padding: 11px 64px 11px 12px;
-      outline: none;
+      font-size: 16px;
+      min-height: 46px;
+      padding: 11px 14px;
+      text-overflow: ellipsis;
+    }
+
+    .search-input.has-value {
+      padding-right: 68px;
+    }
+
+    .search-input::placeholder {
+      color: var(--muted);
+      text-overflow: ellipsis;
     }
 
     .search-input:focus {
-      border-color: var(--sky);
+      border-color: var(--amber);
     }
 
     .clear-btn {
       position: absolute;
       right: 8px;
-      border: none;
+      border: 1px solid var(--border-strong);
       border-radius: 8px;
-      background: rgba(255, 255, 255, 0.12);
-      color: #E2E8F0;
-      font-size: 11px;
+      background: var(--surface-raised);
+      color: var(--text-secondary);
+      font-size: 12px;
       font-weight: 600;
-      padding: 5px 9px;
+      min-height: 32px;
+      padding: 5px 10px;
       cursor: pointer;
     }
 
@@ -433,9 +456,9 @@ export function renderGuestWebAppHtml(): string {
     }
 
     .result-card {
-      border-radius: 13px;
-      border: 1px solid var(--card-border);
-      background: rgba(255, 255, 255, 0.055);
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface);
       padding: 10px 12px;
       display: flex;
       align-items: center;
@@ -444,18 +467,18 @@ export function renderGuestWebAppHtml(): string {
     }
 
     .result-card.spotify {
-      border-color: rgba(52, 211, 153, 0.35);
-      background: rgba(16, 185, 129, 0.11);
+      border-color: rgba(16, 185, 129, 0.35);
+      background: rgba(16, 185, 129, 0.08);
     }
 
     .result-card.youtube {
       border-color: rgba(251, 113, 133, 0.35);
-      background: rgba(244, 63, 94, 0.11);
+      background: rgba(244, 63, 94, 0.08);
     }
 
     .result-card.external {
-      border-color: rgba(251, 191, 36, 0.30);
-      background: rgba(245, 158, 11, 0.09);
+      border-color: rgba(245, 158, 11, 0.32);
+      background: rgba(245, 158, 11, 0.08);
     }
 
     .result-left {
@@ -470,7 +493,7 @@ export function renderGuestWebAppHtml(): string {
       width: 40px;
       height: 40px;
       border-radius: 9px;
-      background: rgba(255, 255, 255, 0.08);
+      background: var(--surface-raised);
       flex-shrink: 0;
       overflow: hidden;
       display: flex;
@@ -493,7 +516,7 @@ export function renderGuestWebAppHtml(): string {
     }
 
     .item-title {
-      font-size: 12.5px;
+      font-size: 13.5px;
       font-weight: 700;
       color: #FFFFFF;
       white-space: nowrap;
@@ -502,7 +525,7 @@ export function renderGuestWebAppHtml(): string {
     }
 
     .item-sub {
-      font-size: 11.5px;
+      font-size: 12px;
       color: var(--muted);
       white-space: nowrap;
       overflow: hidden;
@@ -512,47 +535,58 @@ export function renderGuestWebAppHtml(): string {
 
     .req-btn {
       flex-shrink: 0;
-      border: none;
-      border-radius: 9px;
-      background: var(--indigo);
-      color: #FFFFFF;
-      font-size: 12px;
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      border-radius: 10px;
+      background: var(--amber);
+      color: #0A0B0F;
+      font-size: 12.5px;
       font-weight: 700;
-      padding: 7px 11px;
+      min-height: 40px;
+      padding: 8px 13px;
       cursor: pointer;
     }
 
     .req-btn.spotify {
+      border-color: rgba(16, 185, 129, 0.5);
       background: #10B981;
       color: #022C22;
     }
 
     .req-btn.youtube {
+      border-color: rgba(244, 63, 94, 0.5);
       background: #F43F5E;
       color: #FFFFFF;
     }
 
     .req-btn.amber {
-      background: #FBBF24;
-      color: #1E293B;
+      border-color: rgba(245, 158, 11, 0.5);
+      background: var(--amber-light);
+      color: #0A0B0F;
+    }
+
+    .req-btn.upvote {
+      border-color: rgba(20, 184, 166, 0.5);
+      background: var(--teal-soft);
+      color: var(--teal-light);
     }
 
     /* Tabs */
     .tabs {
       display: flex;
       padding: 4px;
-      border-radius: 13px;
-      background: rgba(255, 255, 255, 0.05);
-      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
       gap: 4px;
     }
 
     .tab-btn {
       flex: 1;
-      border: none;
+      border: 1px solid transparent;
       border-radius: 9px;
+      min-height: 40px;
       padding: 8px 10px;
-      font-size: 12px;
+      font-size: 12.5px;
       font-weight: 700;
       color: var(--muted);
       background: transparent;
@@ -560,83 +594,89 @@ export function renderGuestWebAppHtml(): string {
     }
 
     .tab-btn.active {
-      background: rgba(99, 102, 241, 0.28);
+      background: var(--surface-raised);
+      border-color: rgba(245, 158, 11, 0.35);
       color: #FFFFFF;
     }
 
+    /* Flattened Mobile Queue & Requests List */
     .list-stack {
       display: flex;
       flex-direction: column;
-      gap: 8px;
     }
 
     .queue-item {
-      border-radius: 13px;
-      border: 1px solid var(--card-border);
-      background: var(--card);
-      padding: 10px 12px;
+      padding: 12px 2px;
+      border-bottom: 1px solid var(--border);
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
+      gap: 12px;
+    }
+
+    .queue-item:last-child {
+      border-bottom: none;
     }
 
     .queue-title-row {
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 7px;
       min-width: 0;
     }
 
     .queue-rank {
-      font-size: 11px;
+      font-size: 12px;
+      font-weight: 700;
       font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
       color: var(--muted);
       flex-shrink: 0;
     }
 
-    .by-pill {
-      display: inline-block;
-      margin-left: 5px;
-      border-radius: 999px;
-      background: rgba(56, 189, 248, 0.12);
-      border: 1px solid rgba(56, 189, 248, 0.25);
-      color: #7DD3FC;
-      padding: 1px 6px;
-      font-size: 10.5px;
-      font-weight: 600;
+    .queue-rank.top-rank {
+      color: var(--amber-light);
+    }
+
+    .by-text {
+      color: var(--muted);
+      font-weight: 500;
     }
 
     .vote-btn {
       flex-shrink: 0;
-      border-radius: 10px;
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      background: rgba(255, 255, 255, 0.05);
-      color: #CBD5E1;
-      padding: 6px 10px;
-      font-size: 12px;
+      min-width: 48px;
+      min-height: 44px;
+      border-radius: 11px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text-secondary);
+      padding: 8px 12px;
+      font-size: 13px;
       font-weight: 700;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
       display: inline-flex;
       align-items: center;
+      justify-content: center;
       gap: 5px;
       cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
     }
 
     .vote-btn.voted {
-      border-color: rgba(56, 189, 248, 0.55);
-      background: rgba(56, 189, 248, 0.20);
-      color: #7DD3FC;
+      border-color: var(--teal);
+      background: var(--teal-soft);
+      color: var(--teal-light);
     }
 
     .status-pill {
       flex-shrink: 0;
       border-radius: 999px;
-      padding: 2px 8px;
-      font-size: 10.5px;
+      padding: 3px 9px;
+      font-size: 11px;
       font-weight: 700;
       text-transform: capitalize;
-      background: rgba(255, 255, 255, 0.09);
-      color: #CBD5E1;
+      background: var(--surface-raised);
+      color: var(--text-secondary);
     }
 
     .status-pill.queued, .status-pill.playing, .status-pill.approved {
@@ -645,12 +685,12 @@ export function renderGuestWebAppHtml(): string {
     }
 
     .status-pill.downloading, .status-pill.pending {
-      background: rgba(56, 189, 248, 0.18);
-      color: #7DD3FC;
+      background: var(--teal-soft);
+      color: var(--teal-light);
     }
 
     .status-pill.bookmarked {
-      background: rgba(251, 191, 36, 0.18);
+      background: var(--amber-soft);
       color: #FDE68A;
     }
 
@@ -661,10 +701,10 @@ export function renderGuestWebAppHtml(): string {
 
     .empty-state {
       border-radius: 14px;
-      border: 1px dashed rgba(255, 255, 255, 0.12);
-      padding: 20px 14px;
+      border: 1px dashed var(--border-strong);
+      padding: 22px 14px;
       text-align: center;
-      font-size: 12.5px;
+      font-size: 13px;
       color: var(--muted);
     }
 
@@ -676,11 +716,11 @@ export function renderGuestWebAppHtml(): string {
       width: min(420px, calc(100vw - 32px));
       z-index: 50;
       border-radius: 12px;
-      border: 1px solid rgba(52, 211, 153, 0.4);
-      background: rgba(15, 23, 42, 0.94);
-      color: #A7F3D0;
-      padding: 10px 14px;
-      font-size: 12.5px;
+      border: 1px solid rgba(20, 184, 166, 0.45);
+      background: rgba(18, 21, 30, 0.96);
+      color: #CCFBF1;
+      padding: 11px 14px;
+      font-size: 13px;
       font-weight: 600;
       text-align: center;
       box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
@@ -695,7 +735,7 @@ export function renderGuestWebAppHtml(): string {
       position: fixed;
       inset: 0;
       z-index: 40;
-      background: rgba(0, 0, 0, 0.72);
+      background: rgba(0, 0, 0, 0.74);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -705,9 +745,9 @@ export function renderGuestWebAppHtml(): string {
     .modal-card {
       width: 100%;
       max-width: 360px;
-      border-radius: 18px;
-      border: 1px solid rgba(255, 255, 255, 0.15);
-      background: #111420;
+      border-radius: 16px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
       padding: 18px;
       display: flex;
       flex-direction: column;
@@ -788,7 +828,7 @@ export function renderGuestWebAppHtml(): string {
               id="guestSearch"
               type="text"
               maxlength="256"
-              placeholder="Search title/artist or paste Spotify / YouTube URL..."
+              placeholder="Search songs or paste Spotify / YT link"
               class="search-input"
             />
             <button id="clearSearchBtn" type="button" class="clear-btn hidden">Clear</button>
@@ -815,7 +855,7 @@ export function renderGuestWebAppHtml(): string {
       <input id="modalNickInput" type="text" maxlength="24" placeholder="Your name" class="text-input" />
       <div class="modal-actions">
         <button id="modalNickCancel" type="button" class="secondary-btn">Cancel</button>
-        <button id="modalNickSave" type="button" class="primary-btn" style="padding:8px 14px;font-size:12.5px;">Save</button>
+        <button id="modalNickSave" type="button" class="primary-btn" style="padding:8px 16px;font-size:13px;">Save</button>
       </div>
     </div>
   </div>
@@ -1020,7 +1060,7 @@ export function renderGuestWebAppHtml(): string {
             titleRow.className = 'queue-title-row';
 
             var rank = document.createElement('span');
-            rank.className = 'queue-rank';
+            rank.className = idx === 0 ? 'queue-rank top-rank' : 'queue-rank';
             rank.textContent = '#' + (idx + 1);
 
             var title = document.createElement('span');
@@ -1035,10 +1075,10 @@ export function renderGuestWebAppHtml(): string {
             sub.textContent = item.artist || 'Unknown Artist';
 
             if (item.requestedBy) {
-              var byPill = document.createElement('span');
-              byPill.className = 'by-pill';
-              byPill.textContent = 'Requested by @' + item.requestedBy;
-              sub.appendChild(byPill);
+              var byText = document.createElement('span');
+              byText.className = 'by-text';
+              byText.textContent = ' · @' + item.requestedBy;
+              sub.appendChild(byText);
             }
 
             meta.appendChild(titleRow);
@@ -1047,6 +1087,8 @@ export function renderGuestWebAppHtml(): string {
             var voteBtn = document.createElement('button');
             voteBtn.type = 'button';
             voteBtn.className = item.votedByMe ? 'vote-btn voted' : 'vote-btn';
+            voteBtn.setAttribute('aria-pressed', item.votedByMe ? 'true' : 'false');
+            voteBtn.setAttribute('aria-label', (item.votedByMe ? 'Remove upvote for ' : 'Upvote ') + (item.title || 'track'));
 
             var arrow = document.createElement('span');
             arrow.textContent = '▲';
@@ -1299,6 +1341,7 @@ export function renderGuestWebAppHtml(): string {
               }
             }
             guestSearch.value = '';
+            guestSearch.classList.remove('has-value');
             clearSearchBtn.classList.add('hidden');
             searchResults.classList.add('hidden');
             clearChildren(searchResults);
@@ -1387,7 +1430,7 @@ export function renderGuestWebAppHtml(): string {
 
             var btn = document.createElement('button');
             btn.type = 'button';
-            btn.className = 'req-btn';
+            btn.className = track.inQueue ? 'req-btn upvote' : 'req-btn';
             btn.textContent = track.inQueue ? 'Upvote ▲' : 'Request';
             btn.addEventListener('click', function () {
               if (track.inQueue) {
@@ -1502,11 +1545,13 @@ export function renderGuestWebAppHtml(): string {
       function runSearch(raw, includeExternal) {
         var q = raw.trim();
         if (!q) {
+          guestSearch.classList.remove('has-value');
           clearSearchBtn.classList.add('hidden');
           searchResults.classList.add('hidden');
           clearChildren(searchResults);
           return;
         }
+        guestSearch.classList.add('has-value');
         clearSearchBtn.classList.remove('hidden');
 
         var seq = ++lastSearchSeq;
@@ -1538,6 +1583,7 @@ export function renderGuestWebAppHtml(): string {
           runSearch('', false);
           return;
         }
+        guestSearch.classList.add('has-value');
         clearSearchBtn.classList.remove('hidden');
         if (searchTimer) clearTimeout(searchTimer);
         searchTimer = setTimeout(function () {

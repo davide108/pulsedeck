@@ -21,6 +21,8 @@ interface WaveformScrubberProps {
 }
 
 const TARGET_BAR_COUNT = 200
+const DEFAULT_ACCENT_FALLBACK = '245 158 11'
+const DEFAULT_DECK_B_FALLBACK = '20 184 166'
 
 function resamplePeaks(peaks: number[] | null | undefined, barCount: number): number[] {
   if (!peaks || peaks.length === 0) {
@@ -46,10 +48,39 @@ function resamplePeaks(peaks: number[] | null | undefined, barCount: number): nu
   return out
 }
 
-function readCssRgbVar(varName: string, fallback: string): string {
-  if (typeof window === 'undefined') return fallback.replace(/\s+/g, ', ')
+function normalizeRgbTriplet(raw: string, fallback: string): string {
+  const cleaned = (raw || fallback).replace(/,/g, ' ').trim()
+  const parts = cleaned.split(/\s+/).filter(Boolean)
+  if (parts.length >= 3) {
+    return `${parts[0]}, ${parts[1]}, ${parts[2]}`
+  }
+  return fallback.replace(/,/g, ' ').trim().split(/\s+/).slice(0, 3).join(', ')
+}
+
+function extractCssVarName(spec: string): string | null {
+  const trimmed = spec.trim()
+  const varMatch = /^var\(\s*(--[a-zA-Z0-9_-]+)(?:\s*,[^)]*)?\s*\)$/.exec(trimmed)
+  if (varMatch) return varMatch[1]
+  if (trimmed.startsWith('--')) return trimmed
+  return null
+}
+
+function fallbackForCssVar(varName: string): string {
+  if (varName === '--deck-b-rgb') return DEFAULT_DECK_B_FALLBACK
+  return DEFAULT_ACCENT_FALLBACK
+}
+
+function resolveCanvasRgbSpec(spec: string, fallback = DEFAULT_ACCENT_FALLBACK): string {
+  const varName = extractCssVarName(spec)
+  if (!varName) {
+    return normalizeRgbTriplet(spec, fallback)
+  }
+  const varFallback = fallbackForCssVar(varName)
+  if (typeof window === 'undefined') {
+    return normalizeRgbTriplet(varFallback, fallback)
+  }
   const raw = getComputedStyle(document.documentElement).getPropertyValue(varName).trim()
-  return (raw || fallback).replace(/\s+/g, ', ')
+  return normalizeRgbTriplet(raw || varFallback, varFallback)
 }
 
 function drawWaveformBars(
@@ -89,7 +120,7 @@ export function WaveformScrubber({
   onSeek,
   height = 42,
   interactive = true,
-  accentColorRgb,
+  accentColorRgb = 'var(--accent-rgb)',
   showCueMarkers = true,
   showHoverTooltip = true,
   className = ''
@@ -104,21 +135,21 @@ export function WaveformScrubber({
   const [hoverRatio, setHoverRatio] = useState<number | null>(null)
   const [dragRatio, setDragRatio] = useState<number | null>(null)
   const [themeColors, setThemeColors] = useState(() => ({
-    accentRgb: readCssRgbVar('--accent-rgb', '99 102 241'),
-    glowRgb: readCssRgbVar('--accent-glow-rgb', '56 189 248')
+    accentRgb: resolveCanvasRgbSpec(accentColorRgb, DEFAULT_ACCENT_FALLBACK),
+    glowRgb: resolveCanvasRgbSpec('var(--accent-glow-rgb)', DEFAULT_DECK_B_FALLBACK)
   }))
   const isDraggingRef = useRef(false)
 
   const bars = useMemo(() => resamplePeaks(peaks, TARGET_BAR_COUNT), [peaks])
   const hasRealPeaks = Boolean(peaks && peaks.length > 0)
-  const resolvedAccentRgb = accentColorRgb
-    ? accentColorRgb.trim().replace(/\s+/g, ', ')
-    : themeColors.accentRgb
+  const isCustomDeckAccent = extractCssVarName(accentColorRgb) !== '--accent-rgb'
+  const resolvedAccentRgb = themeColors.accentRgb
+  const resolvedHoverRgb = isCustomDeckAccent ? themeColors.accentRgb : themeColors.glowRgb
 
   useEffect(() => {
     const syncThemeColors = () => {
-      const nextAccent = readCssRgbVar('--accent-rgb', '99 102 241')
-      const nextGlow = readCssRgbVar('--accent-glow-rgb', '56 189 248')
+      const nextAccent = resolveCanvasRgbSpec(accentColorRgb, DEFAULT_ACCENT_FALLBACK)
+      const nextGlow = resolveCanvasRgbSpec('var(--accent-glow-rgb)', DEFAULT_DECK_B_FALLBACK)
       setThemeColors((prev) =>
         prev.accentRgb === nextAccent && prev.glowRgb === nextGlow
           ? prev
@@ -130,10 +161,10 @@ export function WaveformScrubber({
     const observer = new MutationObserver(syncThemeColors)
     observer.observe(document.documentElement, {
       attributes: true,
-      attributeFilter: ['style', 'class']
+      attributeFilter: ['style', 'class', 'data-theme']
     })
     return () => observer.disconnect()
-  }, [])
+  }, [accentColorRgb])
 
   useEffect(() => {
     const el = containerRef.current
@@ -207,8 +238,8 @@ export function WaveformScrubber({
     const unplayedCtx = ensureLayer(unplayedLayerRef)
     if (unplayedCtx) {
       const unplayedColor = hasRealPeaks
-        ? 'rgba(148, 163, 184, 0.30)'
-        : 'rgba(148, 163, 184, 0.18)'
+        ? 'rgba(148, 163, 184, 0.28)'
+        : 'rgba(148, 163, 184, 0.16)'
       drawWaveformBars(unplayedCtx, bars, width, height, unplayedColor)
     }
 
@@ -242,7 +273,7 @@ export function WaveformScrubber({
         : null
 
     if (introX !== null) {
-      ctx.fillStyle = 'rgba(56, 189, 248, 0.08)'
+      ctx.fillStyle = 'rgba(20, 184, 166, 0.08)'
       ctx.fillRect(0, 0, introX, height)
     }
     if (outroX !== null) {
@@ -270,8 +301,8 @@ export function WaveformScrubber({
           if (x < 1 || x > width - 1) continue
           const isPhraseDownbeat = count % 4 === 0
           ctx.strokeStyle = isPhraseDownbeat
-            ? 'rgba(255, 255, 255, 0.18)'
-            : 'rgba(255, 255, 255, 0.08)'
+            ? 'rgba(255, 255, 255, 0.16)'
+            : 'rgba(255, 255, 255, 0.07)'
           ctx.beginPath()
           ctx.moveTo(x, 1)
           ctx.lineTo(x, height - 1)
@@ -310,7 +341,7 @@ export function WaveformScrubber({
       const startIndex = Math.max(0, Math.floor(playheadX / step))
       const endIndex = Math.min(bars.length - 1, Math.ceil(hoverX / step))
 
-      ctx.fillStyle = `rgba(${themeColors.glowRgb}, 0.52)`
+      ctx.fillStyle = `rgba(${resolvedHoverRgb}, 0.48)`
       for (let i = startIndex; i <= endIndex; i++) {
         const x = i * step + (step - barWidth) / 2
         const barCenter = x + barWidth / 2
@@ -325,7 +356,7 @@ export function WaveformScrubber({
 
     // Draw cue marker ticks
     if (introX !== null) {
-      ctx.strokeStyle = 'rgba(56, 189, 248, 0.78)'
+      ctx.strokeStyle = 'rgba(45, 212, 191, 0.8)'
       ctx.lineWidth = 1.25
       ctx.setLineDash([2, 2])
       ctx.beginPath()
@@ -335,13 +366,13 @@ export function WaveformScrubber({
       ctx.setLineDash([])
       if (height >= 44) {
         ctx.font = '600 9px monospace'
-        ctx.fillStyle = 'rgba(56, 189, 248, 0.9)'
+        ctx.fillStyle = 'rgba(45, 212, 191, 0.92)'
         ctx.fillText('IN', Math.min(width - 16, introX + 3), 10)
       }
     }
 
     if (outroX !== null) {
-      ctx.strokeStyle = 'rgba(251, 113, 133, 0.78)'
+      ctx.strokeStyle = 'rgba(251, 113, 133, 0.8)'
       ctx.lineWidth = 1.25
       ctx.setLineDash([2, 2])
       ctx.beginPath()
@@ -351,7 +382,7 @@ export function WaveformScrubber({
       ctx.setLineDash([])
       if (height >= 44) {
         ctx.font = '600 9px monospace'
-        ctx.fillStyle = 'rgba(251, 113, 133, 0.9)'
+        ctx.fillStyle = 'rgba(251, 113, 133, 0.92)'
         ctx.fillText('OUT', Math.max(2, outroX - 22), 10)
       }
     }
@@ -406,7 +437,7 @@ export function WaveformScrubber({
     bars,
     hasRealPeaks,
     resolvedAccentRgb,
-    themeColors.glowRgb,
+    resolvedHoverRgb,
     effectiveProgress,
     hoverRatio,
     duration,
@@ -457,6 +488,21 @@ export function WaveformScrubber({
     }
   }
 
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (!interactive || !onSeek || duration <= 0) return
+    const stepSec = e.shiftKey ? 15 : 5
+    if (e.key === 'ArrowLeft') {
+      e.preventDefault()
+      onSeek(Math.max(0, currentTime - stepSec))
+    } else if (e.key === 'ArrowRight') {
+      e.preventDefault()
+      onSeek(Math.min(duration, currentTime + stepSec))
+    } else if (e.key === 'Home') {
+      e.preventDefault()
+      onSeek(0)
+    }
+  }
+
   const activeTooltipRatio = dragRatio ?? hoverRatio
   const tooltipTime = activeTooltipRatio !== null ? activeTooltipRatio * duration : null
 
@@ -475,8 +521,10 @@ export function WaveformScrubber({
           setHoverRatio(null)
         }
       }}
+      onKeyDown={handleKeyDown}
       style={{ height }}
-      className={`relative w-full select-none ${
+      tabIndex={interactive && duration > 0 ? 0 : undefined}
+      className={`relative w-full select-none rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/70 ${
         interactive && duration > 0 ? 'cursor-pointer' : 'cursor-default'
       } ${className}`}
       role={interactive ? 'slider' : undefined}
@@ -496,7 +544,7 @@ export function WaveformScrubber({
             style={{
               left: `${Math.max(6, Math.min(94, activeTooltipRatio * 100))}%`
             }}
-            className="pointer-events-none absolute -top-7 -translate-x-1/2 rounded-md border border-white/15 bg-obsidian/95 px-1.5 py-0.5 font-mono text-[10px] tabular-nums text-white shadow-lg"
+            className="pointer-events-none absolute -top-7 -translate-x-1/2 rounded-md border border-white/15 bg-obsidian/95 px-1.5 py-0.5 font-mono text-[11px] tabular-nums text-white shadow-lg"
           >
             {formatDuration(tooltipTime)}
           </div>

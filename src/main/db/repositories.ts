@@ -2,6 +2,7 @@ import path from 'node:path'
 import type Database from 'better-sqlite3'
 import { camelotToMusicalName, parseKeyToCamelot } from '../../shared/camelot'
 import {
+  DECK_COLOR_PRESETS,
   DEFAULT_APP_SETTINGS,
   DEFAULT_APPEARANCE_SETTINGS,
   DEFAULT_AUDIO_SETTINGS,
@@ -14,6 +15,7 @@ import {
   type AudioFormat,
   type AudioSettings,
   type AutoDjConfig,
+  type DeckColorPresetId,
   type FolderRecord,
   type HotCueIndex,
   type LibraryFacets,
@@ -1503,10 +1505,18 @@ export function createRepositories(db: Database.Database) {
       }
 
       const rawAppearance = parsed.appearance
-      const mergedAppearance =
-        rawAppearance && typeof rawAppearance === 'object'
-          ? { ...DEFAULT_APPEARANCE_SETTINGS, ...(rawAppearance as Partial<AppearanceSettings>) }
-          : { ...DEFAULT_APPEARANCE_SETTINGS }
+      const hasRawAppearance = Boolean(rawAppearance && typeof rawAppearance === 'object')
+      const mergedAppearance = hasRawAppearance
+        ? { ...DEFAULT_APPEARANCE_SETTINGS, ...(rawAppearance as Partial<AppearanceSettings>) }
+        : { ...DEFAULT_APPEARANCE_SETTINGS }
+      const rawDeckPreset = hasRawAppearance
+        ? (rawAppearance as Partial<AppearanceSettings>).deckColorPreset
+        : DEFAULT_APPEARANCE_SETTINGS.deckColorPreset
+      const validDeckPreset: DeckColorPresetId | undefined =
+        typeof rawDeckPreset === 'string' &&
+        DECK_COLOR_PRESETS.some((preset) => preset.id === rawDeckPreset)
+          ? (rawDeckPreset as DeckColorPresetId)
+          : undefined
       const appearance: AppearanceSettings = {
         dynamicThemeEnabled:
           typeof mergedAppearance.dynamicThemeEnabled === 'boolean'
@@ -1529,7 +1539,8 @@ export function createRepositories(db: Database.Database) {
         reducedEffects:
           typeof mergedAppearance.reducedEffects === 'boolean'
             ? mergedAppearance.reducedEffects
-            : DEFAULT_APPEARANCE_SETTINGS.reducedEffects
+            : DEFAULT_APPEARANCE_SETTINGS.reducedEffects,
+        ...(validDeckPreset ? { deckColorPreset: validDeckPreset } : {})
       }
 
       const rawLibrary = parsed.library

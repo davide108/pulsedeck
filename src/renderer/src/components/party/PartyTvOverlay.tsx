@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type MouseEvent as ReactMouseEvent
+} from 'react'
 import {
   ArrowUp,
   Disc3,
@@ -42,6 +50,14 @@ type TvViewTab = 'now-playing' | 'lyrics'
 
 const LYRICS_AUTO_SCROLL_PAUSE_MS = 4000
 const PROGRESS_INTERPOLATION_MS = 150
+const CHROME_IDLE_TIMEOUT_MS = 3000
+
+const LYRICS_FADE_MASK_STYLE = {
+  maskImage:
+    'linear-gradient(to bottom, transparent 0%, black 14%, black 86%, transparent 100%)',
+  WebkitMaskImage:
+    'linear-gradient(to bottom, transparent 0%, black 14%, black 86%, transparent 100%)'
+} as const
 
 /**
  * Standalone Party Mode Big-Screen Display rendered inside its own Electron window (`#party-tv`),
@@ -68,6 +84,7 @@ export function PartyTvOverlay() {
 
   const [tvTab, setTvTab] = useState<TvViewTab>('now-playing')
   const [isFullscreen, setIsFullscreen] = useState(false)
+  const [isChromeIdle, setIsChromeIdle] = useState(false)
 
   // Lyrics state (loaded on demand when Lyrics tab is active)
   const [lyrics, setLyrics] = useState<TrackLyricsRecord | null>(null)
@@ -79,12 +96,49 @@ export function PartyTvOverlay() {
   const lyricsSeqRef = useRef(0)
   const activeLyricRef = useRef<HTMLButtonElement | null>(null)
   const pauseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const idleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const lastScrolledKeyRef = useRef('')
 
   const reducedEffects = appearance.reducedEffects
   const nowPlaying = playback.nowPlaying
   const isPlaying = Boolean(nowPlaying?.isPlaying)
   const currentTrackId = nowPlaying?.trackId ?? null
+
+  // 3-second idle timer to auto-hide top-right window chrome and bottom-left transport pill
+  useEffect(() => {
+    const resetIdleTimer = () => {
+      setIsChromeIdle(false)
+      if (idleTimerRef.current !== null) {
+        clearTimeout(idleTimerRef.current)
+      }
+      idleTimerRef.current = setTimeout(() => {
+        idleTimerRef.current = null
+        setIsChromeIdle(true)
+      }, CHROME_IDLE_TIMEOUT_MS)
+    }
+
+    resetIdleTimer()
+
+    window.addEventListener('pointermove', resetIdleTimer, { passive: true })
+    window.addEventListener('pointerdown', resetIdleTimer, { passive: true })
+    window.addEventListener('keydown', resetIdleTimer)
+    window.addEventListener('focusin', resetIdleTimer)
+    window.addEventListener('wheel', resetIdleTimer, { passive: true })
+    window.addEventListener('touchstart', resetIdleTimer, { passive: true })
+
+    return () => {
+      if (idleTimerRef.current !== null) {
+        clearTimeout(idleTimerRef.current)
+        idleTimerRef.current = null
+      }
+      window.removeEventListener('pointermove', resetIdleTimer)
+      window.removeEventListener('pointerdown', resetIdleTimer)
+      window.removeEventListener('keydown', resetIdleTimer)
+      window.removeEventListener('focusin', resetIdleTimer)
+      window.removeEventListener('wheel', resetIdleTimer)
+      window.removeEventListener('touchstart', resetIdleTimer)
+    }
+  }, [])
 
   const clearScrollPauseTimer = useCallback(() => {
     if (pauseTimerRef.current !== null) {
@@ -412,6 +466,27 @@ export function PartyTvOverlay() {
     window.api.party.sendTvCommand({ type: 'mix-next' })
   }
 
+  const handleProgressBarSeek = (e: ReactMouseEvent<HTMLDivElement>) => {
+    if (!nowPlaying || duration <= 0) return
+    const rect = e.currentTarget.getBoundingClientRect()
+    if (rect.width <= 0) return
+    const ratio = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width))
+    const timeSec = ratio * duration
+    setInterpolatedTimeSec(timeSec)
+    window.api.party.sendTvCommand({ type: 'seek', timeSec })
+  }
+
+  const handleProgressBarKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (!nowPlaying || duration <= 0) return
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      e.preventDefault()
+      const delta = e.key === 'ArrowRight' ? 5 : -5
+      const timeSec = Math.min(duration, Math.max(0, currentTime + delta))
+      setInterpolatedTimeSec(timeSec)
+      window.api.party.sendTvCommand({ type: 'seek', timeSec })
+    }
+  }
+
   const handleSeekLyricLine = (line: LyricsLine) => {
     clearScrollPauseTimer()
     setAutoScrollPaused(false)
@@ -433,7 +508,9 @@ export function PartyTvOverlay() {
 
   return (
     <div
-      className="flex h-screen w-screen flex-col overflow-hidden bg-[#06070c] text-slate-100 select-none"
+      className={`flex h-screen w-screen flex-col overflow-hidden bg-[#06070c] text-slate-100 select-none ${
+        isChromeIdle ? 'cursor-none' : ''
+      }`}
       aria-label="Party Mode TV Big-Screen Display"
     >
       {/* Ambient Blurred Album-Art Backdrop */}
@@ -474,7 +551,7 @@ export function PartyTvOverlay() {
           >
             <span
               className={`h-2 w-2 rounded-full ${
-                session?.active ? 'animate-pulse bg-emerald-400' : 'bg-slate-400'
+                session?.active ? 'bg-emerald-400' : 'bg-slate-400'
               }`}
             />
             <span>{session?.active ? 'LIVE' : 'STANDBY'}</span>
@@ -515,10 +592,15 @@ export function PartyTvOverlay() {
           </button>
         </div>
 
-        {/* Right Window Controls */}
-        <div className="flex items-center gap-2">
+        {/* Right Window Controls — Auto-hide after 3s idle for clean broadcast TV presentation */}
+        <div
+          className={`flex items-center gap-2 transition-opacity duration-300 ${
+            isChromeIdle ? 'opacity-0 pointer-events-none' : 'opacity-100'
+          }`}
+        >
           <button
             type="button"
+            tabIndex={isChromeIdle ? -1 : 0}
             onClick={() => void toggleFullscreen()}
             title={isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen (F11 / button)'}
             className="inline-flex h-9 items-center gap-2 rounded-xl border border-white/12 bg-white/[0.06] px-3.5 text-xs font-semibold text-slate-200 transition hover:bg-white/15 hover:text-white"
@@ -538,13 +620,14 @@ export function PartyTvOverlay() {
 
           <button
             type="button"
+            tabIndex={isChromeIdle ? -1 : 0}
             onClick={closeTvWindow}
             title="Close TV Window (Esc)"
             className="inline-flex h-9 items-center gap-2 rounded-xl border border-white/15 bg-white/10 px-3.5 text-xs font-semibold text-white transition hover:bg-white/20"
           >
             <X className="h-4 w-4" />
             <span>Close TV</span>
-            <kbd className="hidden rounded border border-white/15 bg-black/40 px-1.5 py-0.5 font-mono text-[10px] text-slate-300 sm:inline">
+            <kbd className="hidden rounded border border-white/15 bg-black/40 px-1.5 py-0.5 font-mono text-[11px] text-slate-300 sm:inline">
               Esc
             </kbd>
           </button>
@@ -553,7 +636,7 @@ export function PartyTvOverlay() {
 
       {/* Main Two-Column Big-Screen Layout */}
       <main className="relative z-10 flex min-h-0 flex-1 flex-col gap-6 overflow-hidden p-6 lg:flex-row lg:gap-8 lg:p-8 xl:p-10">
-        {/* Left / Center Stage: Now Playing Hero OR Karaoke Lyrics */}
+        {/* Left / Center Stage: Now Playing Hero OR Full-Bleed Karaoke Lyrics */}
         <section className="relative flex min-h-0 flex-1 flex-col justify-between overflow-hidden">
           {tvTab === 'now-playing' ? (
             <div className="flex min-h-0 flex-1 flex-col justify-between gap-6">
@@ -596,8 +679,8 @@ export function PartyTvOverlay() {
                     )}
 
                     {currentVotes > 0 && (
-                      <span className="inline-flex items-center gap-1 rounded-full border border-sky-400/35 bg-sky-500/15 px-2.5 py-1 font-mono text-xs font-bold text-sky-200">
-                        <ArrowUp className="h-3 w-3" />
+                      <span className="inline-flex items-center gap-1 rounded-full border border-accent/40 bg-accent/15 px-3 py-1 font-mono text-xs font-bold text-white">
+                        <ArrowUp className="h-3.5 w-3.5 text-accentGlow" />
                         {currentVotes}
                       </span>
                     )}
@@ -636,14 +719,27 @@ export function PartyTvOverlay() {
                 </div>
               </div>
 
-              {/* Progress Bar + Live Spectrum Visualizer */}
+              {/* Clickable Progress Bar + Live Spectrum Visualizer */}
               <div className="space-y-4">
-                <div className="space-y-2">
-                  <div className="h-2 w-full overflow-hidden rounded-full bg-white/10 ring-1 ring-white/[0.06]">
-                    <div
-                      className="h-full rounded-full bg-gradient-to-r from-accent via-accentGlow to-white/90 transition-[width] duration-150 ease-linear"
-                      style={{ width: `${progressPct}%` }}
-                    />
+                <div className="space-y-1.5">
+                  <div
+                    role="slider"
+                    tabIndex={duration > 0 ? 0 : -1}
+                    aria-label="Seek playback position"
+                    aria-valuemin={0}
+                    aria-valuemax={Math.round(duration)}
+                    aria-valuenow={Math.round(currentTime)}
+                    onClick={handleProgressBarSeek}
+                    onKeyDown={handleProgressBarKeyDown}
+                    title={duration > 0 ? 'Click to seek' : undefined}
+                    className={`group py-1.5 ${duration > 0 ? 'cursor-pointer' : ''}`}
+                  >
+                    <div className="h-2.5 w-full overflow-hidden rounded-full bg-white/12 ring-1 ring-white/[0.06] transition-all group-hover:h-3 group-hover:bg-white/20">
+                      <div
+                        className="h-full rounded-full bg-gradient-to-r from-accent via-accentGlow to-white/95 transition-[width] duration-150 ease-linear"
+                        style={{ width: `${progressPct}%` }}
+                      />
+                    </div>
                   </div>
                   <div className="flex items-center justify-between font-mono text-xs font-medium tabular-nums text-slate-300">
                     <span>{formatDuration(currentTime)}</span>
@@ -663,9 +759,9 @@ export function PartyTvOverlay() {
               </div>
             </div>
           ) : (
-            /* Big-Screen Karaoke Lyrics Stage */
-            <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden">
-              <div className="glass-panel flex shrink-0 items-center justify-between gap-4 rounded-2xl px-4 py-3">
+            /* Apple Music Sing–Style Full-Bleed Big-Screen Karaoke Lyrics Stage */
+            <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+              <div className="flex shrink-0 items-center justify-between gap-4 border-b border-white/[0.08] pb-3.5">
                 <div className="flex min-w-0 items-center gap-3.5">
                   <ArtworkCover
                     artworkPath={nowPlaying?.artworkPath}
@@ -681,8 +777,8 @@ export function PartyTvOverlay() {
                     <div className="flex flex-wrap items-center gap-2 text-sm text-slate-300">
                       <span className="truncate">{nowPlaying?.artist ?? ''}</span>
                       {currentRequester && (
-                        <span className="rounded-full border border-white/10 bg-white/10 px-2 py-0.5 text-[11px] font-semibold text-slate-200">
-                          @{currentRequester}
+                        <span className="text-xs font-semibold text-accentGlow">
+                          · @{currentRequester}
                         </span>
                       )}
                     </div>
@@ -691,24 +787,24 @@ export function PartyTvOverlay() {
 
                 <div className="hidden shrink-0 items-center gap-3 sm:flex">
                   {nowPlaying?.bpm && (
-                    <span className="rounded-lg border border-white/10 bg-black/30 px-2.5 py-1 font-mono text-xs text-slate-200">
+                    <span className="rounded-lg border border-white/12 bg-white/[0.05] px-2.5 py-1 font-mono text-xs text-slate-200">
                       {formatBpm(nowPlaying.bpm)} BPM
                     </span>
                   )}
                   {nowPlaying?.camelotKey && (
                     <KeyBadge camelotKey={nowPlaying.camelotKey} size="sm" />
                   )}
-                  <span className="font-mono text-xs tabular-nums text-slate-400">
+                  <span className="font-mono text-xs tabular-nums text-slate-300">
                     {formatDuration(currentTime)} / {formatDuration(duration)}
                   </span>
                 </div>
               </div>
 
-              {/* Karaoke Lyrics Viewport */}
-              <div className="glass-panel relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-3xl">
+              {/* Full-Bleed Karaoke Lyrics Viewport (zero outer box-in-box borders) */}
+              <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
                 {!nowPlaying ? (
                   <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center">
-                    <Mic2 className="h-12 w-12 text-slate-500" />
+                    <Mic2 className="h-12 w-12 text-slate-400" />
                     <p className="text-xl font-bold text-white">No Track Playing</p>
                     <p className="text-sm text-slate-400">
                       Start playing a song to display big-screen synced lyrics.
@@ -744,9 +840,10 @@ export function PartyTvOverlay() {
                     <div
                       onWheel={pauseAutoScrollTemporarily}
                       onTouchMove={pauseAutoScrollTemporarily}
-                      className="flex-1 overflow-y-auto overflow-x-hidden px-8 py-28"
+                      style={LYRICS_FADE_MASK_STYLE}
+                      className="flex-1 overflow-y-auto overflow-x-hidden px-4 py-28 sm:px-8"
                     >
-                      <div className="mx-auto flex max-w-3xl flex-col items-center gap-5 text-center">
+                      <div className="mx-auto flex max-w-4xl flex-col items-start gap-7 text-left">
                         {parsedLines.map((line, index) => {
                           const isActive = index === activeLyricIndex
                           const isPast = activeLyricIndex !== -1 && index < activeLyricIndex
@@ -756,17 +853,12 @@ export function PartyTvOverlay() {
                               ref={isActive ? activeLyricRef : undefined}
                               type="button"
                               onClick={() => handleSeekLyricLine(line)}
-                              style={
-                                isActive && !reducedEffects
-                                  ? { textShadow: '0 0 28px rgb(var(--accent-glow-rgb) / 0.65)' }
-                                  : undefined
-                              }
-                              className={`w-full rounded-2xl px-5 py-2.5 text-center transition-all duration-300 ease-out cursor-pointer ${
+                              className={`w-full origin-left py-1 text-left text-2xl font-extrabold leading-tight tracking-tight transition-[color,opacity,transform] duration-300 ease-out cursor-pointer lg:text-4xl lg:leading-[1.18] ${
                                 isActive
-                                  ? 'scale-[1.03] bg-white/[0.07] text-2xl font-extrabold text-white shadow-[0_0_32px_-8px_rgb(var(--accent-rgb)/0.6)] lg:text-4xl lg:leading-tight'
+                                  ? 'scale-100 text-white'
                                   : isPast
-                                    ? 'text-lg font-medium text-slate-500/70 hover:text-slate-200 lg:text-2xl'
-                                    : 'text-lg font-semibold text-slate-300/75 hover:text-white lg:text-2xl'
+                                    ? 'scale-[0.94] text-white/30 hover:text-white/75'
+                                    : 'scale-[0.94] text-white/50 hover:text-white/90'
                               }`}
                             >
                               {line.text}
@@ -780,7 +872,7 @@ export function PartyTvOverlay() {
                       <button
                         type="button"
                         onClick={handleResumeLyricSync}
-                        className="absolute bottom-5 left-1/2 z-10 -translate-x-1/2 inline-flex items-center gap-2 rounded-full border border-accentGlow/45 bg-accent/90 px-4 py-2 text-xs font-bold text-white shadow-glow backdrop-blur-md transition hover:brightness-110"
+                        className="absolute bottom-6 left-1/2 z-10 -translate-x-1/2 inline-flex items-center gap-2 rounded-full border border-accentGlow/45 bg-accent/95 px-4 py-2 text-xs font-bold text-white shadow-glow backdrop-blur-md transition hover:brightness-110"
                       >
                         <Sparkles className="h-3.5 w-3.5" />
                         <span>Sync to Playback</span>
@@ -788,12 +880,15 @@ export function PartyTvOverlay() {
                     )}
                   </>
                 ) : plainLyricsText.length > 0 ? (
-                  <div className="flex-1 overflow-y-auto px-8 py-8">
-                    <div className="mx-auto max-w-2xl text-center">
-                      <span className="mb-6 inline-flex items-center rounded-full border border-white/10 bg-white/[0.05] px-3.5 py-1 text-xs font-medium text-slate-300">
+                  <div
+                    style={LYRICS_FADE_MASK_STYLE}
+                    className="flex-1 overflow-y-auto px-4 py-12 sm:px-8"
+                  >
+                    <div className="mx-auto max-w-3xl text-left">
+                      <span className="mb-6 inline-flex items-center rounded-full border border-white/12 bg-white/[0.06] px-3.5 py-1 text-xs font-medium text-slate-300">
                         Static Lyrics
                       </span>
-                      <p className="whitespace-pre-wrap text-xl font-medium leading-relaxed text-slate-100 lg:text-2xl lg:leading-relaxed">
+                      <p className="whitespace-pre-wrap text-2xl font-semibold leading-relaxed text-white/90 lg:text-3xl lg:leading-relaxed">
                         {plainLyricsText}
                       </p>
                     </div>
@@ -828,25 +923,36 @@ export function PartyTvOverlay() {
                   </div>
                 )}
 
-                <div className="h-1 w-full shrink-0 bg-white/10">
-                  <div
-                    className="h-full bg-gradient-to-r from-accent to-accentGlow transition-[width] duration-150 ease-linear"
-                    style={{ width: `${progressPct}%` }}
-                  />
+                <div
+                  onClick={handleProgressBarSeek}
+                  title={duration > 0 ? 'Click to seek' : undefined}
+                  className={`group shrink-0 py-1 ${duration > 0 ? 'cursor-pointer' : ''}`}
+                >
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/12 transition-all group-hover:h-2.5">
+                    <div
+                      className="h-full rounded-full bg-gradient-to-r from-accent to-accentGlow transition-[width] duration-150 ease-linear"
+                      style={{ width: `${progressPct}%` }}
+                    />
+                  </div>
                 </div>
               </div>
             </div>
           )}
 
-          {/* Minimal Unobtrusive Bottom-Left Host Transport Hover Controls */}
-          <div className="mt-4 flex shrink-0 items-center justify-start">
-            <div className="inline-flex items-center gap-2 rounded-2xl border border-white/10 bg-black/45 p-1.5 opacity-45 backdrop-blur-md transition-opacity duration-200 hover:opacity-100 focus-within:opacity-100">
+          {/* Bottom-Left Host Transport Pill — Auto-hides smoothly when idle */}
+          <div
+            className={`mt-4 flex shrink-0 items-center justify-start transition-opacity duration-300 ${
+              isChromeIdle ? 'opacity-0 pointer-events-none' : 'opacity-100'
+            }`}
+          >
+            <div className="inline-flex items-center gap-2 rounded-2xl border border-white/12 bg-black/55 p-1.5 backdrop-blur-md">
               <button
                 type="button"
+                tabIndex={isChromeIdle ? -1 : 0}
                 onClick={handleTogglePlayPause}
                 title={isPlaying ? 'Pause' : 'Play'}
                 aria-label={isPlaying ? 'Pause playback' : 'Resume playback'}
-                className="inline-flex h-9 items-center gap-2 rounded-xl bg-accent/90 px-3.5 text-xs font-semibold text-white shadow-glow transition hover:brightness-110"
+                className="inline-flex h-9 items-center gap-2 rounded-xl bg-accent px-3.5 text-xs font-semibold text-white shadow-glow transition hover:brightness-110"
               >
                 {isPlaying ? (
                   <>
@@ -863,6 +969,7 @@ export function PartyTvOverlay() {
 
               <button
                 type="button"
+                tabIndex={isChromeIdle ? -1 : 0}
                 onClick={handleMixNext}
                 title="Mix to next track"
                 className="inline-flex h-9 items-center gap-2 rounded-xl border border-white/12 bg-white/[0.06] px-3.5 text-xs font-semibold text-slate-100 transition hover:bg-white/15"
@@ -874,7 +981,7 @@ export function PartyTvOverlay() {
           </div>
         </section>
 
-        {/* Right Column: Scan to Join QR Card + Up Next Top 3 */}
+        {/* Right Column: Scan to Join QR Card + Flattened 10-Foot Up Next List */}
         <aside className="flex w-full shrink-0 flex-col gap-5 lg:w-[360px] xl:w-[400px]">
           <div className="glass-elevated flex flex-col items-center rounded-3xl p-5 text-center">
             <div className="flex w-full items-center justify-between">
@@ -903,8 +1010,8 @@ export function PartyTvOverlay() {
 
             <div className="mt-4 w-full">
               {session?.settings.requirePin ? (
-                <div className="inline-flex items-center justify-center gap-2.5 rounded-2xl border border-sky-400/35 bg-sky-500/15 px-5 py-2 font-mono text-xl font-extrabold tracking-[0.18em] text-sky-100 shadow-inner">
-                  <KeyRound className="h-5 w-5 text-sky-300" />
+                <div className="inline-flex items-center justify-center gap-2.5 rounded-2xl border border-accent/45 bg-accent/15 px-5 py-2 font-mono text-xl font-extrabold tracking-[0.18em] text-white shadow-glow">
+                  <KeyRound className="h-5 w-5 text-accentGlow" />
                   <span>PIN: {session.pin}</span>
                 </div>
               ) : (
@@ -922,7 +1029,7 @@ export function PartyTvOverlay() {
           </div>
 
           <div className="glass-elevated flex min-h-0 flex-1 flex-col overflow-hidden rounded-3xl p-5">
-            <div className="mb-3.5 flex items-center justify-between">
+            <div className="mb-3 flex items-center justify-between border-b border-white/[0.08] pb-3">
               <h2 className="text-xs font-bold uppercase tracking-[0.16em] text-slate-200">
                 Up Next
               </h2>
@@ -939,20 +1046,18 @@ export function PartyTvOverlay() {
                 </p>
               </div>
             ) : (
-              <div className="flex flex-1 flex-col justify-center gap-2.5">
+              <div className="flex flex-1 flex-col justify-center divide-y divide-white/[0.08]">
                 {upNextTopThree.map((item, idx) => {
                   const requester = requesterByTrackId[item.trackId] ?? null
                   const votes = votesByTrackId[item.trackId] ?? 0
                   return (
                     <div
                       key={`${item.trackId}-${idx}`}
-                      className="flex items-center gap-3 rounded-2xl border border-white/[0.09] bg-black/30 p-2.5 transition-colors"
+                      className="flex items-center gap-3.5 py-3.5 first:pt-1 last:pb-1"
                     >
                       <span
-                        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg font-mono text-xs font-extrabold ${
-                          idx === 0
-                            ? 'border border-accent/45 bg-accent/25 text-white'
-                            : 'border border-white/10 bg-white/[0.06] text-slate-300'
+                        className={`w-6 shrink-0 font-mono text-sm font-extrabold ${
+                          idx === 0 ? 'text-accentGlow' : 'text-slate-400'
                         }`}
                       >
                         #{idx + 1}
@@ -961,28 +1066,29 @@ export function PartyTvOverlay() {
                       <ArtworkCover
                         artworkPath={item.artworkPath}
                         alt={item.album || item.title}
-                        className="h-12 w-12"
+                        className="h-12 w-12 shrink-0"
                         iconClassName="h-5 w-5"
                         roundedClassName="rounded-xl"
                       />
 
                       <div className="min-w-0 flex-1">
-                        <div className="truncate text-sm font-bold text-white">
+                        <div className="truncate text-base font-bold text-white">
                           {item.title}
                         </div>
-                        <div className="truncate text-xs text-slate-300">
+                        <div className="mt-0.5 truncate text-xs font-medium text-slate-300">
                           {item.artist}
                         </div>
                         {requester && (
-                          <div className="mt-1 inline-flex max-w-full items-center truncate rounded-full border border-accent/30 bg-accent/15 px-2 py-0.5 text-[10px] font-semibold text-accentGlow">
+                          <div className="mt-0.5 truncate text-xs font-semibold text-accentGlow">
                             @{requester}
                           </div>
                         )}
                       </div>
 
                       {votes > 0 && (
-                        <span className="inline-flex shrink-0 items-center gap-0.5 rounded-xl border border-sky-400/35 bg-sky-500/15 px-2.5 py-1 font-mono text-xs font-bold text-sky-200">
-                          ▲ {votes}
+                        <span className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-white/15 bg-white/[0.08] px-2.5 py-1 font-mono text-xs font-bold text-white">
+                          <span className="text-accentGlow">▲</span>
+                          <span>{votes}</span>
                         </span>
                       )}
                     </div>

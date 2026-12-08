@@ -6,10 +6,13 @@ const config: Config = {
     extend: {
       colors: {
         obsidian: '#090A0F',
+        surfaceInset: '#0C0E14',
         surface: '#11131C',
         surfaceElevated: '#171A26',
         accent: 'rgb(var(--accent-rgb) / <alpha-value>)',
-        accentGlow: 'rgb(var(--accent-glow-rgb) / <alpha-value>)'
+        accentGlow: 'rgb(var(--accent-glow-rgb) / <alpha-value>)',
+        deckA: 'rgb(var(--deck-a-rgb) / <alpha-value>)',
+        deckB: 'rgb(var(--deck-b-rgb) / <alpha-value>)'
       },
       fontFamily: {
         sans: [

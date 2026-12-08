@@ -328,12 +328,64 @@ export interface AudioSettings {
   cueVolume: number
 }
 
+export type DeckColorPresetId = 'amber-teal' | 'cobalt-coral' | 'copper-ice' | 'emerald-gold'
+
+export interface DeckColorPreset {
+  id: DeckColorPresetId
+  name: string
+  tag: string
+  deckARgb: string
+  deckAHex: string
+  deckBRgb: string
+  deckBHex: string
+}
+
+export const DECK_COLOR_PRESETS: DeckColorPreset[] = [
+  {
+    id: 'amber-teal',
+    name: 'Warm Amber + Crisp Teal',
+    tag: 'Studio Hardware',
+    deckARgb: '245 158 11',
+    deckAHex: '#F59E0B',
+    deckBRgb: '20 184 166',
+    deckBHex: '#14B8A6'
+  },
+  {
+    id: 'cobalt-coral',
+    name: 'Cobalt Blue + Coral Red',
+    tag: 'Classic Pro DJ',
+    deckARgb: '59 130 246',
+    deckAHex: '#3B82F6',
+    deckBRgb: '244 63 94',
+    deckBHex: '#F43F5E'
+  },
+  {
+    id: 'copper-ice',
+    name: 'Copper Orange + Ice Steel',
+    tag: 'Minimalist Hardware',
+    deckARgb: '251 146 60',
+    deckAHex: '#FB923C',
+    deckBRgb: '56 189 248',
+    deckBHex: '#38BDF8'
+  },
+  {
+    id: 'emerald-gold',
+    name: 'Emerald + Sunset Gold',
+    tag: 'Analog Console',
+    deckARgb: '16 185 129',
+    deckAHex: '#10B981',
+    deckBRgb: '251 191 36',
+    deckBHex: '#FBBF24'
+  }
+]
+
 export interface AppearanceSettings {
   dynamicThemeEnabled: boolean
   customAccentRgb: string
   customAccentGlowRgb: string
   showWaveformCues: boolean
   reducedEffects: boolean
+  deckColorPreset?: DeckColorPresetId
 }
 
 export interface LibrarySettings {
@@ -674,7 +726,8 @@ export const DEFAULT_APPEARANCE_SETTINGS: AppearanceSettings = {
   customAccentRgb: '99 102 241',
   customAccentGlowRgb: '56 189 248',
   showWaveformCues: true,
-  reducedEffects: false
+  reducedEffects: false,
+  deckColorPreset: 'amber-teal'
 }
 
 export const DEFAULT_LIBRARY_SETTINGS: LibrarySettings = {

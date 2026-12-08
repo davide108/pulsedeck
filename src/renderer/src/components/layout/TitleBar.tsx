@@ -38,16 +38,16 @@ export function TitleBar() {
   const showAnalysisBadge = analysisProgress.running || pendingAnalyzeCount > 0
 
   return (
-    <header className="drag-region flex h-11 shrink-0 items-center justify-between border-b border-white/[0.07] bg-obsidian/90 px-3 select-none backdrop-blur-xl">
+    <header className="drag-region flex h-11 shrink-0 items-center justify-between border-b border-white/[0.07] bg-[#0B0D13] px-3 select-none">
       {/* Brand (extra left pad on macOS to clear native traffic-light controls) */}
       <div className={`flex items-center gap-2.5 ${isMac ? 'pl-[76px]' : 'pl-1'}`}>
-        <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-accent to-accentGlow text-white shadow-glow">
+        <div className="flex h-7 w-7 items-center justify-center rounded-lg border border-accent/35 bg-accent/15 text-accent">
           <Disc3 className="h-4 w-4" />
         </div>
         <div className="flex items-center gap-2">
           <span className="text-sm font-bold tracking-tight text-white">PulseDeck</span>
           {autoDjEnabled && (
-            <span className="hidden sm:inline-flex items-center gap-1 rounded-full border border-accent/35 bg-accent/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-accent">
+            <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-accent/35 bg-accent/15 px-2 py-0.5 text-[11px] font-semibold tracking-wide text-accent">
               <span className="h-1.5 w-1.5 rounded-full bg-accent animate-pulse" />
               Auto-Mix
             </span>

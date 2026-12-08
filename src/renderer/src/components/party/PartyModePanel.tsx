@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   AlertCircle,
   Bookmark,
   Check,
+  ChevronDown,
   Copy,
   KeyRound,
   Loader2,
@@ -11,6 +12,7 @@ import {
   Radio,
   RefreshCw,
   RotateCcw,
+  SlidersHorizontal,
   Square,
   Trash2,
   Trophy,
@@ -35,7 +37,7 @@ const SOURCE_BADGE: Record<
 > = {
   local: {
     label: 'Library',
-    className: 'border-sky-400/30 bg-sky-500/15 text-sky-200'
+    className: 'border-accent/35 bg-accent/15 text-slate-100'
   },
   'spotify-url': {
     label: 'Spotify',
@@ -56,7 +58,7 @@ const HISTORY_STATUS_BADGE: Partial<
 > = {
   queued: {
     label: 'Queued',
-    className: 'border-indigo-400/30 bg-indigo-500/15 text-indigo-200'
+    className: 'border-accent/40 bg-accent/15 text-white'
   },
   playing: {
     label: 'Playing',
@@ -64,7 +66,7 @@ const HISTORY_STATUS_BADGE: Partial<
   },
   played: {
     label: 'Played',
-    className: 'border-white/15 bg-white/5 text-slate-400'
+    className: 'border-white/15 bg-white/5 text-slate-300'
   },
   dismissed: {
     label: 'Dismissed',
@@ -114,10 +116,10 @@ export function EnlargedQrModal() {
         }
       }}
     >
-      <div className="glass-panel flex w-full max-w-sm flex-col items-center gap-4 rounded-3xl border border-white/15 bg-[#0e1220] p-6 text-center shadow-2xl">
+      <div className="glass-panel flex w-full max-w-sm flex-col items-center gap-4 rounded-3xl border border-white/15 bg-[#11131B] p-6 text-center shadow-2xl">
         <div className="flex w-full items-center justify-between">
           <div className="flex items-center gap-2">
-            <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
+            <span className="h-2 w-2 rounded-full bg-emerald-400" />
             <span className="text-xs font-bold uppercase tracking-wider text-emerald-300">
               Scan to Join Party
             </span>
@@ -141,8 +143,8 @@ export function EnlargedQrModal() {
         </div>
 
         {session.settings.requirePin ? (
-          <div className="inline-flex items-center gap-2 rounded-full border border-sky-400/30 bg-sky-500/15 px-4 py-1.5 font-mono text-sm font-bold text-sky-200">
-            <KeyRound className="h-4 w-4" />
+          <div className="inline-flex items-center gap-2 rounded-full border border-accent/40 bg-accent/15 px-4 py-1.5 font-mono text-sm font-bold text-white">
+            <KeyRound className="h-4 w-4 text-accentGlow" />
             PIN: {session.pin}
           </div>
         ) : (
@@ -188,14 +190,14 @@ function ControlTogglePill({
       onClick={onClick}
       className={`flex items-center justify-between gap-2 rounded-xl border px-2.5 py-1.5 text-left text-[11px] font-medium transition ${
         checked
-          ? 'border-accent/40 bg-accent/15 text-white'
+          ? 'border-accent/45 bg-accent/15 text-white'
           : 'border-white/10 bg-black/25 text-slate-400 hover:border-white/20 hover:text-slate-200'
       }`}
     >
       <span className="truncate">{label}</span>
       <span
         className={`relative inline-flex h-4 w-7 shrink-0 items-center rounded-full border transition-colors ${
-          checked ? 'border-accent/60 bg-accent' : 'border-white/15 bg-white/10'
+          checked ? 'border-accent bg-accent' : 'border-white/15 bg-white/10'
         }`}
       >
         <span
@@ -232,12 +234,35 @@ export function PartyModePanel({ className = '' }: { className?: string }) {
   const [copiedBookmarkId, setCopiedBookmarkId] = useState<string | null>(null)
 
   const isActive = Boolean(session?.active)
+  const [optionsExpandedByUser, setOptionsExpandedByUser] = useState<boolean | null>(null)
+  const prevIsActiveRef = useRef(isActive)
+
+  useEffect(() => {
+    if (prevIsActiveRef.current !== isActive) {
+      prevIsActiveRef.current = isActive
+      setOptionsExpandedByUser(null)
+    }
+  }, [isActive])
+
+  const isOptionsOpen = optionsExpandedByUser ?? !isActive
+
   const settings = session?.settings ?? DEFAULT_PARTY_SETTINGS
   const tools = session?.tools ?? null
   const requests = session?.requests ?? []
   const connectedGuests = session?.connectedGuests ?? 0
   const downloadedFilesCount = session?.downloadedFilesCount ?? 0
   const lastRecap = activeRecap ?? session?.lastRecap ?? null
+
+  const optionsSummary = useMemo(() => {
+    const parts = [
+      `PIN ${settings.requirePin ? 'On' : 'Off'}`,
+      `Auto-Approve ${settings.autoApprove ? 'On' : 'Off'}`
+    ]
+    if (downloadedFilesCount > 0) {
+      parts.push(`${downloadedFilesCount} dl`)
+    }
+    return parts.join(' · ')
+  }, [settings.requirePin, settings.autoApprove, downloadedFilesCount])
 
   const { pendingRequests, historyRequests, bookmarkedRequests } = useMemo(() => {
     const pending: PartyGuestRequest[] = []
@@ -304,7 +329,7 @@ export function PartyModePanel({ className = '' }: { className?: string }) {
   return (
     <div className={`flex h-full flex-col overflow-hidden ${className}`}>
       {/* Live Status & Join Card */}
-      <div className="shrink-0 space-y-3 border-b border-white/[0.07] p-3.5">
+      <div className="shrink-0 space-y-2.5 border-b border-white/[0.07] p-3.5">
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">
             <div className="flex items-center gap-1.5">
@@ -315,17 +340,17 @@ export function PartyModePanel({ className = '' }: { className?: string }) {
             </div>
 
             {isActive ? (
-              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/35 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold tracking-wider text-emerald-300">
-                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
+              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/35 bg-emerald-500/15 px-2 py-0.5 text-[11px] font-bold tracking-wider text-emerald-300">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
                 LIVE
               </span>
             ) : (
-              <span className="inline-flex items-center rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[10px] font-bold tracking-wider text-slate-400">
+              <span className="inline-flex items-center rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[11px] font-bold tracking-wider text-slate-400">
                 OFF
               </span>
             )}
 
-            <span className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-black/30 px-2 py-0.5 text-[10px] font-medium text-slate-300">
+            <span className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-black/30 px-2 py-0.5 text-[11px] font-medium text-slate-300">
               <Users className="h-3 w-3 text-slate-400" />
               {connectedGuests} {connectedGuests === 1 ? 'Guest' : 'Guests'}
             </span>
@@ -422,8 +447,8 @@ export function PartyModePanel({ className = '' }: { className?: string }) {
               <div className="flex flex-wrap items-center gap-1.5">
                 {settings.requirePin ? (
                   <>
-                    <span className="inline-flex items-center gap-1 rounded-lg border border-sky-400/30 bg-sky-500/15 px-2 py-1 font-mono text-xs font-bold text-sky-200">
-                      <KeyRound className="h-3 w-3" />
+                    <span className="inline-flex items-center gap-1 rounded-lg border border-accent/40 bg-accent/15 px-2.5 py-1 font-mono text-xs font-bold text-white">
+                      <KeyRound className="h-3 w-3 text-accentGlow" />
                       PIN: {session.pin}
                     </span>
                     <button
@@ -484,96 +509,123 @@ export function PartyModePanel({ className = '' }: { className?: string }) {
               <Trophy className="h-3.5 w-3.5 text-accentGlow" />
               View Last Party Recap
             </span>
-            <span className="font-mono text-[10px] text-slate-400">
+            <span className="font-mono text-[11px] text-slate-400">
               {lastRecap.totalGuests} {lastRecap.totalGuests === 1 ? 'guest' : 'guests'} ·{' '}
               {lastRecap.totalRequests} {lastRecap.totalRequests === 1 ? 'req' : 'reqs'}
             </span>
           </button>
         )}
 
-        {/* Host Controls Grid */}
-        <div className="space-y-2">
-          <div className="grid grid-cols-2 gap-1.5">
-            <ControlTogglePill
-              label="Auto-Approve"
-              checked={settings.autoApprove}
-              onClick={() =>
-                void updatePartySettings({ autoApprove: !settings.autoApprove })
-              }
-            />
-            <ControlTogglePill
-              label="Require 4-Digit PIN"
-              checked={settings.requirePin}
-              onClick={() =>
-                void updatePartySettings({ requirePin: !settings.requirePin })
-              }
-            />
-            <ControlTogglePill
-              label="Missing Downloads"
-              checked={settings.allowMissingDownloads}
-              onClick={() =>
-                void updatePartySettings({
-                  allowMissingDownloads: !settings.allowMissingDownloads
-                })
-              }
-            />
-            <ControlTogglePill
-              label="Auto-clean Downloads"
-              checked={settings.autoCleanDownloads}
-              onClick={() =>
-                void updatePartySettings({
-                  autoCleanDownloads: !settings.autoCleanDownloads
-                })
-              }
-            />
-          </div>
+        {/* Collapsible Session Options Disclosure Drawer */}
+        <div className="rounded-xl border border-white/[0.08] bg-black/20">
+          <button
+            type="button"
+            aria-expanded={isOptionsOpen}
+            onClick={() => setOptionsExpandedByUser(!isOptionsOpen)}
+            className="flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left transition hover:bg-white/[0.04]"
+          >
+            <span className="inline-flex shrink-0 items-center gap-1.5 text-[11px] font-semibold text-slate-200">
+              <SlidersHorizontal className="h-3.5 w-3.5 text-accentGlow" />
+              <span>Session Options</span>
+            </span>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-            <div className="flex items-center gap-1.5">
-              <span
-                className={`rounded-md border px-2 py-0.5 font-mono text-[10px] font-semibold ${
-                  tools?.spotdl.available
-                    ? 'border-emerald-400/30 bg-emerald-500/10 text-emerald-300'
-                    : 'border-amber-400/30 bg-amber-500/10 text-amber-200'
+            <span className="flex min-w-0 items-center gap-1.5">
+              <span className="truncate rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[11px] font-medium text-slate-400">
+                {optionsSummary}
+              </span>
+              <ChevronDown
+                className={`h-3.5 w-3.5 shrink-0 text-slate-400 transition-transform duration-200 ${
+                  isOptionsOpen ? 'rotate-180' : ''
                 }`}
-              >
-                spotdl {tools?.spotdl.available ? '✓' : 'Missing'}
-              </span>
-              <span
-                className={`rounded-md border px-2 py-0.5 font-mono text-[10px] font-semibold ${
-                  tools?.ytDlp.available
-                    ? 'border-emerald-400/30 bg-emerald-500/10 text-emerald-300'
-                    : 'border-amber-400/30 bg-amber-500/10 text-amber-200'
-                }`}
-              >
-                yt-dlp {tools?.ytDlp.available ? '✓' : 'Missing'}
-              </span>
-            </div>
+              />
+            </span>
+          </button>
 
-            <button
-              type="button"
-              onClick={() => openSetupModal(false)}
-              className="inline-flex items-center gap-1 text-[11px] font-semibold text-accentGlow transition hover:text-white"
-            >
-              <Wrench className="h-3 w-3" />
-              Tools Setup
-            </button>
-          </div>
+          {isOptionsOpen && (
+            <div className="space-y-2 border-t border-white/[0.07] px-2.5 pb-2.5 pt-2">
+              <div className="grid grid-cols-2 gap-1.5">
+                <ControlTogglePill
+                  label="Auto-Approve"
+                  checked={settings.autoApprove}
+                  onClick={() =>
+                    void updatePartySettings({ autoApprove: !settings.autoApprove })
+                  }
+                />
+                <ControlTogglePill
+                  label="Require 4-Digit PIN"
+                  checked={settings.requirePin}
+                  onClick={() =>
+                    void updatePartySettings({ requirePin: !settings.requirePin })
+                  }
+                />
+                <ControlTogglePill
+                  label="Missing Downloads"
+                  checked={settings.allowMissingDownloads}
+                  onClick={() =>
+                    void updatePartySettings({
+                      allowMissingDownloads: !settings.allowMissingDownloads
+                    })
+                  }
+                />
+                <ControlTogglePill
+                  label="Auto-clean Downloads"
+                  checked={settings.autoCleanDownloads}
+                  onClick={() =>
+                    void updatePartySettings({
+                      autoCleanDownloads: !settings.autoCleanDownloads
+                    })
+                  }
+                />
+              </div>
 
-          {downloadedFilesCount > 0 && (
-            <div className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-black/25 px-2.5 py-1.5 text-[11px]">
-              <span className="text-slate-400">
-                {downloadedFilesCount} temporary party{' '}
-                {downloadedFilesCount === 1 ? 'download' : 'downloads'}
-              </span>
-              <button
-                type="button"
-                onClick={() => void cleanDownloads()}
-                className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/5 px-2 py-0.5 text-[11px] font-medium text-slate-200 transition hover:bg-white/15"
-              >
-                <Trash2 className="h-3 w-3" />
-                Clean Downloads
-              </button>
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                <div className="flex items-center gap-1.5">
+                  <span
+                    className={`rounded-md border px-2 py-0.5 font-mono text-[11px] font-semibold ${
+                      tools?.spotdl.available
+                        ? 'border-emerald-400/30 bg-emerald-500/10 text-emerald-300'
+                        : 'border-amber-400/30 bg-amber-500/10 text-amber-200'
+                    }`}
+                  >
+                    spotdl {tools?.spotdl.available ? '✓' : 'Missing'}
+                  </span>
+                  <span
+                    className={`rounded-md border px-2 py-0.5 font-mono text-[11px] font-semibold ${
+                      tools?.ytDlp.available
+                        ? 'border-emerald-400/30 bg-emerald-500/10 text-emerald-300'
+                        : 'border-amber-400/30 bg-amber-500/10 text-amber-200'
+                    }`}
+                  >
+                    yt-dlp {tools?.ytDlp.available ? '✓' : 'Missing'}
+                  </span>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => openSetupModal(false)}
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-accentGlow transition hover:text-white"
+                >
+                  <Wrench className="h-3 w-3" />
+                  Tools Setup
+                </button>
+              </div>
+
+              {downloadedFilesCount > 0 && (
+                <div className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-black/25 px-2.5 py-1.5 text-[11px]">
+                  <span className="text-slate-400">
+                    {downloadedFilesCount} temporary party{' '}
+                    {downloadedFilesCount === 1 ? 'download' : 'downloads'}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => void cleanDownloads()}
+                    className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/5 px-2 py-0.5 text-[11px] font-medium text-slate-200 transition hover:bg-white/15"
+                  >
+                    <Trash2 className="h-3 w-3" />
+                    Clean Downloads
+                  </button>
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -642,7 +694,7 @@ export function PartyModePanel({ className = '' }: { className?: string }) {
                     ? 'No queued or played requests yet'
                     : 'No bookmarked song suggestions'}
               </p>
-              <p className="mt-1 text-[11px] text-slate-500">
+              <p className="mt-1 text-[11px] text-slate-400">
                 {filter === 'pending'
                   ? 'Guests on your Wi-Fi can scan the QR code to search and upvote tracks.'
                   : filter === 'history'
@@ -680,7 +732,7 @@ export function PartyModePanel({ className = '' }: { className?: string }) {
                           @{req.guestName}
                         </span>
                         {req.voteCount > 0 && (
-                          <span className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-sky-200">
+                          <span className="rounded border border-accent/30 bg-accent/15 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-slate-100">
                             ▲ {req.voteCount}
                           </span>
                         )}
@@ -689,13 +741,13 @@ export function PartyModePanel({ className = '' }: { className?: string }) {
 
                     <div className="flex shrink-0 items-center gap-1">
                       <span
-                        className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${sourceInfo.className}`}
+                        className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${sourceInfo.className}`}
                       >
                         {sourceInfo.label}
                       </span>
                       {historyBadge && (
                         <span
-                          className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${historyBadge.className}`}
+                          className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${historyBadge.className}`}
                         >
                           {historyBadge.label}
                         </span>
@@ -723,8 +775,8 @@ export function PartyModePanel({ className = '' }: { className?: string }) {
                   )}
 
                   {isDownloading && (
-                    <div className="flex items-center gap-2 rounded-lg border border-sky-400/20 bg-sky-500/10 px-2.5 py-1.5 text-[11px] text-sky-200">
-                      <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
+                    <div className="flex items-center gap-2 rounded-lg border border-accent/30 bg-accent/10 px-2.5 py-1.5 text-[11px] text-slate-200">
+                      <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-accentGlow" />
                       <span className="truncate">
                         {req.statusNote ||
                           (req.status === 'approved'

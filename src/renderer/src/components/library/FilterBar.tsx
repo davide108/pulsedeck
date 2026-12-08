@@ -44,7 +44,7 @@ export function FilterBar({ showFolderFilter = true }: FilterBarProps) {
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-2 border-b border-white/[0.06] bg-surface/40 px-5 py-2.5 backdrop-blur-md">
+    <div className="flex flex-wrap items-center gap-2 border-b border-white/[0.07] bg-[#0F1219] px-5 py-2.5">
       {/* Instant search (F / Ctrl+F) */}
       <div className="relative min-w-[200px] flex-1 max-w-xs">
         <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
@@ -55,7 +55,7 @@ export function FilterBar({ showFolderFilter = true }: FilterBarProps) {
           onChange={(e) => setFilter({ search: e.target.value })}
           placeholder="Search title, artist, album, genre..."
           aria-label="Filter library tracks"
-          className="h-8 w-full rounded-lg border border-white/10 bg-white/[0.04] pl-8 pr-8 text-xs text-slate-100 placeholder:text-slate-500 focus:border-accent/60 focus:bg-white/[0.07] focus:outline-none transition-colors"
+          className="h-8 w-full rounded-lg border border-white/10 bg-[#0C0E14] pl-8 pr-9 text-xs text-slate-100 placeholder:text-slate-400 focus-visible:border-accent/70 focus-visible:outline-none transition-colors"
         />
         {filter.search ? (
           <button
@@ -67,7 +67,7 @@ export function FilterBar({ showFolderFilter = true }: FilterBarProps) {
             <X className="h-3.5 w-3.5" />
           </button>
         ) : (
-          <kbd className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 rounded border border-white/10 bg-white/[0.04] px-1.5 py-0.5 font-mono text-[9px] text-slate-500">
+          <kbd className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 rounded border border-white/10 bg-white/[0.05] px-1.5 py-0.5 font-mono text-[11px] leading-none text-slate-400">
             F
           </kbd>
         )}
@@ -80,7 +80,7 @@ export function FilterBar({ showFolderFilter = true }: FilterBarProps) {
           value={filter.genre ?? ''}
           onChange={(e) => setFilter({ genre: e.target.value || null })}
           aria-label="Filter by genre"
-          className="h-8 rounded-lg border border-white/10 bg-[#121520] pl-7 pr-6 text-xs text-slate-200 focus:border-accent/60 focus:outline-none"
+          className="h-8 rounded-lg border border-white/10 bg-[#0C0E14] pl-7 pr-6 text-xs text-slate-200 focus-visible:border-accent/70 focus-visible:outline-none transition-colors"
         >
           <option value="">All Genres</option>
           {facets.genres.map((genre) => (
@@ -98,7 +98,7 @@ export function FilterBar({ showFolderFilter = true }: FilterBarProps) {
           value={filter.camelotKey ?? ''}
           onChange={(e) => setFilter({ camelotKey: e.target.value || null })}
           aria-label="Filter by Camelot key"
-          className="h-8 rounded-lg border border-white/10 bg-[#121520] pl-7 pr-6 text-xs text-slate-200 focus:border-accent/60 focus:outline-none"
+          className="h-8 rounded-lg border border-white/10 bg-[#0C0E14] pl-7 pr-6 text-xs text-slate-200 focus-visible:border-accent/70 focus-visible:outline-none transition-colors"
         >
           <option value="">All Keys</option>
           {facets.keys.map((key) => {
@@ -113,7 +113,7 @@ export function FilterBar({ showFolderFilter = true }: FilterBarProps) {
       </div>
 
       {/* BPM Min / Max */}
-      <div className="flex items-center gap-1 rounded-lg border border-white/10 bg-white/[0.04] px-2 h-8">
+      <div className="flex h-8 items-center gap-1 rounded-lg border border-white/10 bg-[#0C0E14] px-2.5 focus-within:border-accent/70 transition-colors">
         <span className="text-[11px] font-medium text-slate-400">BPM</span>
         <input
           type="number"
@@ -123,9 +123,9 @@ export function FilterBar({ showFolderFilter = true }: FilterBarProps) {
           onChange={(e) => setFilter({ bpmMin: parseBpmInput(e.target.value) })}
           placeholder={facets.minBpm ? String(Math.round(facets.minBpm)) : 'Min'}
           aria-label="Minimum BPM"
-          className="w-12 bg-transparent text-center font-mono text-xs text-slate-100 placeholder:text-slate-500 focus:outline-none"
+          className="w-12 bg-transparent text-center font-mono text-xs text-slate-100 placeholder:text-slate-400 focus-visible:outline-none"
         />
-        <span className="text-slate-500">–</span>
+        <span className="text-slate-400">–</span>
         <input
           type="number"
           min={40}
@@ -134,7 +134,7 @@ export function FilterBar({ showFolderFilter = true }: FilterBarProps) {
           onChange={(e) => setFilter({ bpmMax: parseBpmInput(e.target.value) })}
           placeholder={facets.maxBpm ? String(Math.round(facets.maxBpm)) : 'Max'}
           aria-label="Maximum BPM"
-          className="w-12 bg-transparent text-center font-mono text-xs text-slate-100 placeholder:text-slate-500 focus:outline-none"
+          className="w-12 bg-transparent text-center font-mono text-xs text-slate-100 placeholder:text-slate-400 focus-visible:outline-none"
         />
       </div>
 
@@ -148,7 +148,7 @@ export function FilterBar({ showFolderFilter = true }: FilterBarProps) {
               setFilter({ folderId: e.target.value ? Number(e.target.value) : null })
             }
             aria-label="Filter by source folder"
-            className="h-8 max-w-[160px] rounded-lg border border-white/10 bg-[#121520] pl-7 pr-6 text-xs text-slate-200 focus:border-accent/60 focus:outline-none"
+            className="h-8 max-w-[160px] rounded-lg border border-white/10 bg-[#0C0E14] pl-7 pr-6 text-xs text-slate-200 focus-visible:border-accent/70 focus-visible:outline-none transition-colors"
           >
             <option value="">All Folders</option>
             {folders
@@ -166,7 +166,7 @@ export function FilterBar({ showFolderFilter = true }: FilterBarProps) {
         <button
           type="button"
           onClick={resetFilter}
-          className="inline-flex h-8 items-center gap-1 rounded-lg border border-white/10 bg-white/[0.05] px-2.5 text-xs font-medium text-slate-300 hover:bg-white/10 hover:text-white transition-colors"
+          className="inline-flex h-8 items-center gap-1 rounded-lg border border-white/10 bg-[#0C0E14] px-2.5 text-xs font-medium text-slate-300 hover:border-white/20 hover:bg-white/[0.06] hover:text-white transition-colors"
         >
           <FilterX className="h-3.5 w-3.5" />
           <span>Reset</span>

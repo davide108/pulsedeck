@@ -96,27 +96,27 @@ export function PlaylistView() {
 
     return (
       <div className="flex h-full flex-col overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/[0.07] bg-gradient-to-r from-accent/15 via-surface/60 to-accentGlow/10 px-6 py-5">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/[0.07] bg-gradient-to-b from-[#131722] to-[#0E1017] px-6 py-5">
           <div className="flex items-center gap-4">
             <div
-              className={`flex h-12 w-12 items-center justify-center rounded-2xl border ${
+              className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border ${
                 isLikedView
-                  ? 'border-rose-500/35 bg-rose-500/15 text-rose-400'
-                  : 'border-accent/35 bg-accent/20 text-accentGlow shadow-glow'
+                  ? 'border-rose-400/30 bg-rose-500/10 text-rose-400'
+                  : 'border-accent/30 bg-accent/10 text-accent'
               }`}
             >
-              <Icon className="h-6 w-6" />
+              <Icon className="h-5 w-5" />
             </div>
             <div>
               <span
-                className={`text-[10px] font-semibold uppercase tracking-widest ${
-                  isLikedView ? 'text-rose-400' : 'text-accentGlow'
+                className={`text-[10px] font-bold uppercase tracking-widest ${
+                  isLikedView ? 'text-rose-400' : 'text-slate-400'
                 }`}
               >
                 {meta.badge}
               </span>
-              <h1 className="text-xl font-bold text-white">{meta.title}</h1>
-              <p className="text-xs text-slate-300">{meta.subtitle}</p>
+              <h1 className="mt-0.5 text-xl font-bold tracking-tight text-white">{meta.title}</h1>
+              <p className="mt-0.5 text-xs text-slate-400">{meta.subtitle}</p>
             </div>
           </div>
 
@@ -128,9 +128,9 @@ export function PlaylistView() {
                     type="button"
                     onClick={() => setSyncSource({ type: 'liked' })}
                     title="Send Liked Songs playlist & missing tracks to PulseDeck Mobile over Wi-Fi"
-                    className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.06] px-3.5 text-xs font-semibold text-white hover:bg-white/15 transition-colors"
+                    className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-white/10 bg-[#0C0E14] px-3.5 text-xs font-medium text-slate-200 hover:border-white/20 hover:bg-white/[0.06] hover:text-white transition-colors"
                   >
-                    <Smartphone className="h-3.5 w-3.5 text-accentGlow" />
+                    <Smartphone className="h-3.5 w-3.5 text-slate-400" />
                     <span>Send to Mobile</span>
                   </button>
                   <button
@@ -139,9 +139,9 @@ export function PlaylistView() {
                       updateAutoDjConfig({ enabled: true, scope: { type: 'liked' } })
                       void playTrack(tracks[0], tracks)
                     }}
-                    className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-accent/35 bg-accent/15 px-3.5 text-xs font-semibold text-white hover:bg-accent/25 transition-colors"
+                    className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-accent/35 bg-accent/15 px-3.5 text-xs font-semibold text-white hover:border-accent/50 hover:bg-accent/25 transition-colors"
                   >
-                    <Radio className="h-3.5 w-3.5 text-accentGlow" />
+                    <Radio className="h-3.5 w-3.5 text-accent" />
                     <span>Auto-DJ Liked</span>
                   </button>
                 </>
@@ -149,7 +149,7 @@ export function PlaylistView() {
               <button
                 type="button"
                 onClick={() => void playTrack(tracks[0], tracks)}
-                className="inline-flex h-9 items-center gap-2 rounded-xl bg-accent px-4 text-xs font-semibold text-white shadow-glow hover:brightness-110 transition-all"
+                className="inline-flex h-9 items-center gap-2 rounded-lg bg-accent px-4 text-xs font-semibold text-white shadow-sm hover:brightness-110 active:scale-[0.99] transition-all"
               >
                 <Play className="h-3.5 w-3.5" />
                 <span>Play Top Track</span>
@@ -179,7 +179,9 @@ export function PlaylistView() {
   if (!playlist) {
     return (
       <div className="flex flex-1 flex-col items-center justify-center p-10 text-center">
-        <ListMusic className="mb-3 h-10 w-10 text-slate-600" />
+        <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-xl border border-white/10 bg-[#12151F] text-slate-400">
+          <ListMusic className="h-6 w-6" />
+        </div>
         <h2 className="text-base font-semibold text-white">Select or Create a Playlist</h2>
         <p className="mt-1 text-xs text-slate-400">
           Use the + New button in the sidebar to create custom DJ crates and playlists.
@@ -231,19 +233,19 @@ export function PlaylistView() {
   return (
     <div className="flex h-full flex-col overflow-hidden">
       {/* Playlist Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/[0.07] bg-gradient-to-r from-accent/15 via-surface/60 to-transparent px-6 py-5">
-        <div className="flex items-center gap-4 min-w-0 flex-1">
-          <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-accent/35 bg-accent/20 text-accent shadow-glow">
-            <ListMusic className="h-7 w-7" />
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/[0.07] bg-gradient-to-b from-[#131722] to-[#0E1017] px-6 py-5">
+        <div className="flex min-w-0 flex-1 items-center gap-4">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-accent/30 bg-accent/10 text-accent">
+            <ListMusic className="h-5 w-5" />
           </div>
 
           <div className="min-w-0 flex-1">
-            <span className="text-[10px] font-semibold uppercase tracking-widest text-accentGlow">
+            <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
               Playlist
             </span>
 
             {editing ? (
-              <div className="mt-1 flex items-center gap-2 max-w-sm">
+              <div className="mt-1 flex max-w-sm items-center gap-2">
                 <input
                   type="text"
                   autoFocus
@@ -256,7 +258,7 @@ export function PlaylistView() {
                       setDraftName(playlist.name)
                     }
                   }}
-                  className="h-8 flex-1 rounded-lg border border-accent/50 bg-black/40 px-2.5 text-sm font-semibold text-white focus:outline-none"
+                  className="h-8 flex-1 rounded-lg border border-white/15 bg-[#0C0E14] px-2.5 text-sm font-semibold text-white focus-visible:border-accent/70 focus-visible:outline-none"
                 />
                 <button
                   type="button"
@@ -271,14 +273,16 @@ export function PlaylistView() {
                     setEditing(false)
                     setDraftName(playlist.name)
                   }}
-                  className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 bg-white/5 text-slate-300"
+                  className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 bg-[#0C0E14] text-slate-300 hover:text-white"
                 >
                   <X className="h-4 w-4" />
                 </button>
               </div>
             ) : (
-              <div className="flex items-center gap-2">
-                <h1 className="truncate text-xl font-bold text-white">{playlist.name}</h1>
+              <div className="mt-0.5 flex items-center gap-2">
+                <h1 className="truncate text-xl font-bold tracking-tight text-white">
+                  {playlist.name}
+                </h1>
                 <button
                   type="button"
                   onClick={() => setEditing(true)}
@@ -304,23 +308,23 @@ export function PlaylistView() {
                 type="button"
                 onClick={() => setSyncSource({ type: 'playlist', playlistId: playlist.id })}
                 title="Send playlist & missing tracks to PulseDeck Mobile over Wi-Fi"
-                className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.06] px-3.5 text-xs font-semibold text-white hover:bg-white/15 transition-colors"
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-white/10 bg-[#0C0E14] px-3.5 text-xs font-medium text-slate-200 hover:border-white/20 hover:bg-white/[0.06] hover:text-white transition-colors"
               >
-                <Smartphone className="h-3.5 w-3.5 text-accentGlow" />
+                <Smartphone className="h-3.5 w-3.5 text-slate-400" />
                 <span>Send to Mobile</span>
               </button>
               <button
                 type="button"
                 onClick={() => void handleMixPlaylistWithAutoDj()}
-                className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-accent/35 bg-accent/15 px-3.5 text-xs font-semibold text-white hover:bg-accent/25 transition-colors"
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-accent/35 bg-accent/15 px-3.5 text-xs font-semibold text-white hover:border-accent/50 hover:bg-accent/25 transition-colors"
               >
-                <Radio className="h-3.5 w-3.5 text-accentGlow" />
+                <Radio className="h-3.5 w-3.5 text-accent" />
                 <span>Auto-DJ Playlist</span>
               </button>
               <button
                 type="button"
                 onClick={() => void playTrack(tracks[0], tracks)}
-                className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-accent px-4 text-xs font-semibold text-white shadow-glow hover:brightness-110 transition-all"
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-accent px-4 text-xs font-semibold text-white shadow-sm hover:brightness-110 active:scale-[0.99] transition-all"
               >
                 <Play className="h-3.5 w-3.5" />
                 <span>Play</span>
@@ -333,14 +337,14 @@ export function PlaylistView() {
               <button
                 type="button"
                 onClick={() => void deletePlaylist(playlist.id)}
-                className="h-9 rounded-xl bg-rose-500 px-3 text-xs font-semibold text-white hover:bg-rose-400"
+                className="h-9 rounded-lg bg-rose-500 px-3 text-xs font-semibold text-white hover:bg-rose-400"
               >
                 Confirm Delete
               </button>
               <button
                 type="button"
                 onClick={() => setConfirmDelete(false)}
-                className="h-9 rounded-xl border border-white/10 bg-white/5 px-2.5 text-xs text-slate-300"
+                className="h-9 rounded-lg border border-white/10 bg-[#0C0E14] px-2.5 text-xs text-slate-300 hover:text-white"
               >
                 Cancel
               </button>
@@ -350,7 +354,7 @@ export function PlaylistView() {
               type="button"
               onClick={() => setConfirmDelete(true)}
               title="Delete playlist"
-              className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-slate-400 hover:border-rose-500/40 hover:bg-rose-500/15 hover:text-rose-300 transition-colors"
+              className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 bg-[#0C0E14] text-slate-400 hover:border-rose-500/40 hover:bg-rose-500/15 hover:text-rose-300 transition-colors"
             >
               <Trash2 className="h-4 w-4" />
             </button>

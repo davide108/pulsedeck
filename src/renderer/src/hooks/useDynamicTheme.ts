@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { extractThemeFromArtworkUrl } from '@/theme/colorExtractor'
-import { DEFAULT_THEME_PALETTE } from '@shared/types'
+import { DECK_COLOR_PRESETS, DEFAULT_THEME_PALETTE } from '@shared/types'
 import { usePlayerStore } from '@/store/usePlayerStore'
 import { getArtworkUrl } from '@/utils/format'
 
@@ -37,12 +37,23 @@ export function useDynamicTheme(): void {
     (s) => s.appearanceSettings.customAccentGlowRgb
   )
   const reducedEffects = usePlayerStore((s) => s.appearanceSettings.reducedEffects)
+  const deckColorPreset = usePlayerStore(
+    (s) => s.appearanceSettings.deckColorPreset ?? 'amber-teal'
+  )
   const currentAccentRef = useRef<[number, number, number]>([99, 102, 241])
   const currentGlowRef = useRef<[number, number, number]>([56, 189, 248])
 
   useEffect(() => {
     document.documentElement.classList.toggle('reduced-effects', reducedEffects)
   }, [reducedEffects])
+
+  useEffect(() => {
+    const preset =
+      DECK_COLOR_PRESETS.find((item) => item.id === deckColorPreset) ?? DECK_COLOR_PRESETS[0]
+    const root = document.documentElement
+    root.style.setProperty('--deck-a-rgb', preset.deckARgb)
+    root.style.setProperty('--deck-b-rgb', preset.deckBRgb)
+  }, [deckColorPreset])
 
   useEffect(() => {
     let cancelled = false

@@ -57,19 +57,23 @@ export function PlayerBar() {
   const tr = telemetry.transition
 
   const VolumeIcon = muted || volume === 0 ? VolumeX : volume < 0.5 ? Volume1 : Volume2
+  const effectiveVolumePct = Math.round((muted ? 0 : volume) * 100)
 
   return (
-    <footer className="relative z-30 flex h-[88px] shrink-0 items-center justify-between gap-4 border-t border-white/[0.08] bg-obsidian/90 px-4 backdrop-blur-2xl select-none">
+    <footer className="relative z-30 flex h-[88px] shrink-0 items-center justify-between gap-5 border-t border-white/[0.08] bg-[#0B0D13] px-5 select-none">
       {/* Left: Track Info */}
       <div
         onClick={() => setNowPlayingOpen(true, 'visualizer')}
         role="button"
         tabIndex={0}
         onKeyDown={(e) => {
-          if (e.key === 'Enter') setNowPlayingOpen(true, 'visualizer')
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault()
+            setNowPlayingOpen(true, 'visualizer')
+          }
         }}
         title="Open Now Playing view"
-        className="group flex w-[26%] min-w-[200px] cursor-pointer items-center gap-3 rounded-xl p-1.5 hover:bg-white/[0.04] transition-colors"
+        className="group flex w-[28%] min-w-[220px] max-w-[340px] cursor-pointer items-center gap-3 rounded-xl p-1.5 hover:bg-white/[0.04] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent/70 transition-colors"
       >
         <ArtworkCover
           artworkPath={activeTrack?.artworkPath}
@@ -85,7 +89,14 @@ export function PlayerBar() {
               {activeTrack?.title ?? 'Ready to Play'}
             </p>
             {activeTrack && (
-              <span className="shrink-0 rounded bg-white/[0.07] px-1 py-0.5 font-mono text-[9px] font-bold text-slate-400">
+              <span
+                className={`shrink-0 rounded border px-1.5 py-0.5 font-mono text-[11px] leading-none font-bold ${
+                  telemetry.activeDeckId === 'A'
+                    ? 'border-deckA/40 bg-deckA/15 text-deckA'
+                    : 'border-deckB/40 bg-deckB/15 text-deckB'
+                }`}
+                title={`Active deck: Deck ${telemetry.activeDeckId}`}
+              >
                 {telemetry.activeDeckId}
               </span>
             )}
@@ -95,7 +106,7 @@ export function PlayerBar() {
           </p>
           {activeTrack && (
             <div className="mt-1 flex items-center gap-1.5">
-              <span className="font-mono text-[10px] text-slate-400">
+              <span className="font-mono text-[11px] tabular-nums text-slate-400">
                 {formatBpm(activeTrack.bpm)} BPM
               </span>
               <KeyBadge camelotKey={activeTrack.camelotKey} size="xs" />
@@ -150,7 +161,7 @@ export function PlayerBar() {
       </div>
 
       {/* Center: Transport + Waveform Scrubber */}
-      <div className="flex flex-1 max-w-2xl flex-col items-center gap-1">
+      <div className="flex flex-1 max-w-3xl flex-col items-center gap-1">
         {/* Controls & Live Transition Indicator */}
         <div className="flex w-full items-center justify-center gap-3">
           <div className="flex flex-1 items-center justify-end">
@@ -161,7 +172,7 @@ export function PlayerBar() {
                   useLibraryStore.getState().setView('autodj')
                   setNowPlayingOpen(false)
                 }}
-                className="inline-flex items-center gap-1.5 rounded-full border border-accentGlow/40 bg-accentGlow/15 px-2.5 py-0.5 text-[10px] font-semibold text-accentGlow animate-pulse"
+                className="inline-flex items-center gap-1.5 rounded-full border border-accentGlow/40 bg-accentGlow/15 px-2.5 py-0.5 text-[11px] font-semibold text-accentGlow animate-pulse"
                 title="Open DJ Booth"
               >
                 <span className="h-1.5 w-1.5 rounded-full bg-accentGlow" />
@@ -261,7 +272,7 @@ export function PlayerBar() {
                 disabled={!activeTrack || queueLength === 0}
                 onClick={() => void triggerManualCrossfade()}
                 title="Crossfade into next Auto-Mix track now"
-                className="inline-flex h-7 items-center gap-1 rounded-full border border-white/10 bg-white/[0.05] px-2.5 text-[10px] font-semibold text-slate-200 hover:border-accent/40 hover:bg-accent/15 hover:text-white disabled:opacity-35 transition-colors"
+                className="inline-flex h-7 items-center gap-1 rounded-full border border-white/10 bg-white/[0.05] px-2.5 text-[11px] font-semibold text-slate-200 hover:border-accent/40 hover:bg-accent/15 hover:text-white disabled:opacity-35 transition-colors"
               >
                 <Wand2 className="h-3 w-3 text-accentGlow" />
                 <span>Mix Next</span>
@@ -272,7 +283,7 @@ export function PlayerBar() {
 
         {/* Waveform Scrubber Row */}
         <div className="flex w-full items-center gap-2.5">
-          <span className="w-10 text-right font-mono text-[10px] tabular-nums text-slate-400">
+          <span className="w-11 text-right font-mono text-[11px] tabular-nums text-slate-400">
             {formatDuration(currentTime)}
           </span>
           <WaveformScrubber
@@ -286,31 +297,33 @@ export function PlayerBar() {
             height={34}
             className="flex-1"
           />
-          <span className="w-10 font-mono text-[10px] tabular-nums text-slate-400">
+          <span className="w-11 font-mono text-[11px] tabular-nums text-slate-400">
             {formatDuration(duration)}
           </span>
         </div>
       </div>
 
       {/* Right: Auto-Mix, Volume, Lyrics / Expand */}
-      <div className="flex w-[26%] min-w-[250px] items-center justify-end gap-2">
+      <div className="flex w-[28%] min-w-[260px] max-w-[340px] items-center justify-end gap-2">
         <button
           type="button"
           onClick={toggleAutoDj}
           title="Toggle Auto-Mix harmonic transitions (D)"
-          className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[11px] font-semibold transition-all ${
+          className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[11px] font-semibold transition-colors ${
             autoDjEnabled
-              ? 'border-accent/50 bg-accent/20 text-white shadow-glow'
-              : 'border-white/10 bg-white/[0.04] text-slate-400 hover:text-white'
+              ? 'border-accent/50 bg-accent/20 text-white'
+              : 'border-white/10 bg-[#0F121A] text-slate-300 hover:border-white/20 hover:text-white'
           }`}
         >
-          <Radio className={`h-3.5 w-3.5 ${autoDjEnabled ? 'text-accentGlow animate-pulse' : ''}`} />
+          <Radio className={`h-3.5 w-3.5 ${autoDjEnabled ? 'text-accentGlow animate-pulse' : 'text-slate-400'}`} />
           <span>Auto-Mix</span>
-          <kbd className="rounded bg-black/30 px-1 font-mono text-[9px] opacity-75">D</kbd>
+          <kbd className="rounded border border-white/10 bg-black/35 px-1.5 py-0.5 font-mono text-[11px] leading-none text-slate-300">
+            D
+          </kbd>
         </button>
 
         {/* Volume */}
-        <div className="flex items-center gap-1.5 rounded-xl border border-white/[0.07] bg-white/[0.03] px-2 py-1">
+        <div className="group/vol relative flex items-center gap-2 rounded-xl border border-white/10 bg-[#0F121A] px-2.5 py-1.5 hover:border-white/20 transition-colors">
           <button
             type="button"
             onClick={toggleMute}
@@ -328,8 +341,15 @@ export function PlayerBar() {
             value={muted ? 0 : volume}
             onChange={(e) => setVolume(Number(e.target.value))}
             aria-label="Master volume"
-            className="h-1 w-16 cursor-pointer accent-indigo-400"
+            title={`Master volume: ${effectiveVolumePct}%`}
+            className="studio-range w-20 cursor-pointer"
           />
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute -top-7 left-1/2 -translate-x-1/2 rounded-md border border-white/10 bg-[#141824] px-1.5 py-0.5 font-mono text-[11px] tabular-nums text-slate-200 opacity-0 shadow-md transition-opacity group-hover/vol:opacity-100 group-focus-within/vol:opacity-100"
+          >
+            {effectiveVolumePct}%
+          </span>
         </div>
 
         <button
@@ -337,7 +357,7 @@ export function PlayerBar() {
           onClick={() => setNowPlayingOpen(true, 'lyrics')}
           title="Lyrics (L)"
           aria-label="Open Lyrics"
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-slate-300 hover:border-accent/40 hover:bg-accent/15 hover:text-white transition-colors"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-[#0F121A] text-slate-300 hover:border-accent/40 hover:bg-accent/15 hover:text-white transition-colors"
         >
           <Mic2 className="h-4 w-4" />
         </button>
@@ -346,7 +366,8 @@ export function PlayerBar() {
           type="button"
           onClick={() => setNowPlayingOpen(true, 'visualizer')}
           title="Expand Now Playing view"
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-slate-300 hover:border-accent/40 hover:bg-accent/15 hover:text-white transition-colors"
+          aria-label="Expand Now Playing view"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-[#0F121A] text-slate-300 hover:border-accent/40 hover:bg-accent/15 hover:text-white transition-colors"
         >
           <Maximize2 className="h-4 w-4" />
         </button>

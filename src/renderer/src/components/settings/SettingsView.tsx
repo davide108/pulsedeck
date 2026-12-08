@@ -8,19 +8,14 @@ import {
   ExternalLink,
   FolderCog,
   Headphones,
-  Keyboard,
   Loader2,
-  Palette,
-  Play,
   Pause,
   Radio,
   RefreshCw,
   Repeat,
   Repeat1,
   RotateCcw,
-  Settings,
   Shuffle,
-  Sliders,
   Sparkles,
   Volume2,
   VolumeX
@@ -31,6 +26,7 @@ import { usePlayerStore } from '@/store/usePlayerStore'
 import { getModKeyLabel } from '@/utils/format'
 import {
   ACCENT_PRESETS,
+  DECK_COLOR_PRESETS,
   DEFAULT_PARTY_SETTINGS,
   type AutoDjScope,
   type MixStyle,
@@ -85,8 +81,8 @@ function ToggleSwitch({
       onClick={() => onChange(!checked)}
       className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border transition-colors ${
         checked
-          ? 'border-accent/60 bg-accent shadow-glow'
-          : 'border-white/15 bg-white/10'
+          ? 'border-accent/60 bg-accent'
+          : 'border-white/15 bg-surfaceInset'
       }`}
     >
       <span
@@ -99,27 +95,20 @@ function ToggleSwitch({
 }
 
 function SettingsSection({
-  icon,
   title,
   subtitle,
   children
 }: {
-  icon: ReactNode
   title: string
   subtitle: string
   children: ReactNode
 }) {
   return (
-    <section className="rounded-2xl glass-panel p-5 space-y-4">
-      <div className="flex items-start gap-3 border-b border-white/[0.07] pb-3.5">
-        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-accent/30 bg-accent/15 text-accentGlow">
-          {icon}
-        </div>
-        <div>
-          <h2 className="text-sm font-bold text-white">{title}</h2>
-          <p className="text-xs text-slate-400">{subtitle}</p>
-        </div>
-      </div>
+    <section className="rounded-xl glass-panel p-5 space-y-4">
+      <header className="border-b border-white/[0.07] pb-3">
+        <h2 className="text-sm font-semibold tracking-tight text-white">{title}</h2>
+        <p className="mt-0.5 text-xs text-slate-400">{subtitle}</p>
+      </header>
       <div className="space-y-4">{children}</div>
     </section>
   )
@@ -204,6 +193,7 @@ export function SettingsView() {
   const [confirmReset, setConfirmReset] = useState(false)
   const [refreshingOutputs, setRefreshingOutputs] = useState(false)
   const activeFolders = folders.filter((f) => f.isActive)
+  const activeDeckColorPreset = appearanceSettings.deckColorPreset ?? 'amber-teal'
 
   useEffect(() => {
     void refreshAudioOutputs()
@@ -283,191 +273,190 @@ export function SettingsView() {
     <div className="flex-1 overflow-y-auto px-6 py-6">
       <div className="mx-auto max-w-4xl space-y-5 pb-8">
         {/* Page Header */}
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/[0.07] pb-4">
-          <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-accent/35 bg-accent/20 text-accentGlow shadow-glow">
-              <Settings className="h-5 w-5" />
-            </div>
-            <div>
-              <h1 className="text-xl font-bold tracking-tight text-white">Settings</h1>
-              <p className="text-xs text-slate-400">
-                Configure software updates, playback behavior, Auto-Mix DJ transitions, audio DSP, and appearance.
-              </p>
-            </div>
+        <div className="flex flex-wrap items-end justify-between gap-4 border-b border-white/[0.07] pb-4">
+          <div>
+            <h1 className="text-xl font-bold tracking-tight text-white">Settings</h1>
+            <p className="mt-0.5 text-xs text-slate-400">
+              Configure studio appearance, playback behavior, Auto-Mix transitions, audio routing, and updates.
+            </p>
           </div>
 
           <div className="flex items-center gap-2">
-            <span className="inline-flex items-center rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 font-mono text-[11px] font-semibold text-slate-300">
+            <span className="inline-flex items-center rounded-md border border-white/10 bg-surfaceInset px-2.5 py-1 font-mono text-[11px] font-semibold text-slate-300">
               v{currentVersion}
             </span>
             <span
-              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-semibold ${
+              className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[11px] font-semibold ${
                 autoDjConfig.enabled
-                  ? 'border-accent/45 bg-accent/20 text-accentGlow'
-                  : 'border-white/10 bg-white/[0.04] text-slate-300'
+                  ? 'border-accent/45 bg-accent/15 text-slate-100'
+                  : 'border-white/10 bg-surfaceInset text-slate-300'
               }`}
             >
-              <Radio className={`h-3.5 w-3.5 ${autoDjConfig.enabled ? 'animate-pulse' : ''}`} />
-              <span>{autoDjConfig.enabled ? 'Auto-Mix Enabled' : 'Normal Sequential Mode'}</span>
+              <Radio className={`h-3.5 w-3.5 ${autoDjConfig.enabled ? 'text-accent animate-pulse' : 'text-slate-400'}`} />
+              <span>{autoDjConfig.enabled ? 'Auto-Mix Enabled' : 'Sequential Mode'}</span>
             </span>
           </div>
         </div>
 
-        {/* Software Updates */}
+        {/* Appearance & Interface */}
         <SettingsSection
-          icon={<Download className="h-4 w-4" />}
-          title="Software Updates"
-          subtitle="Check GitHub Releases for new versions of PulseDeck and install updates automatically."
+          title="Appearance & Interface"
+          subtitle="Album-art dynamic color theming, DJ Booth hardware channel pairing, and interface density."
         >
-          <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-white/[0.07] bg-white/[0.025] px-4 py-3">
-            <div className="min-w-0 flex-1 space-y-1">
+          <SettingRow
+            title="Dynamic Album-Art Accent Colors"
+            description="Adapt theme accent and ambient glow to the active track's cover art."
+            control={
+              <ToggleSwitch
+                checked={appearanceSettings.dynamicThemeEnabled}
+                onChange={(dynamicThemeEnabled) =>
+                  updateAppearanceSettings({ dynamicThemeEnabled })
+                }
+                label="Toggle dynamic album-art theme"
+              />
+            }
+          />
+
+          <SettingRow
+            title="Accent Color Preset"
+            description="Used when Dynamic Accent Colors is turned off or when a track has no cover art."
+            control={
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs font-semibold text-white">
-                  PulseDeck v{currentVersion}
-                </span>
-
-                {updateStatus === 'not-available' && (
-                  <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/35 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
-                    <CheckCircle2 className="h-3 w-3" />
-                    Up to date
-                  </span>
-                )}
-                {updateStatus === 'available' && (
-                  <span className="inline-flex items-center gap-1 rounded-full border border-accent/45 bg-accent/20 px-2 py-0.5 text-[10px] font-semibold text-accentGlow">
-                    <Sparkles className="h-3 w-3" />
-                    v{updateState?.latestVersion} available
-                  </span>
-                )}
-                {updateStatus === 'downloaded' && (
-                  <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/45 bg-emerald-500/20 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
-                    <CheckCircle2 className="h-3 w-3" />
-                    Ready to install
-                  </span>
-                )}
-                {updateStatus === 'error' && (
-                  <span className="inline-flex items-center gap-1 rounded-full border border-rose-500/40 bg-rose-500/15 px-2 py-0.5 text-[10px] font-semibold text-rose-300">
-                    <AlertCircle className="h-3 w-3" />
-                    Update failed
-                  </span>
-                )}
+                {ACCENT_PRESETS.map((preset) => {
+                  const selected =
+                    appearanceSettings.customAccentRgb === preset.accentRgb &&
+                    appearanceSettings.customAccentGlowRgb === preset.accentGlowRgb
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      title={preset.name}
+                      aria-label={preset.name}
+                      aria-pressed={selected}
+                      onClick={() =>
+                        updateAppearanceSettings({
+                          customAccentRgb: preset.accentRgb,
+                          customAccentGlowRgb: preset.accentGlowRgb
+                        })
+                      }
+                      className={`relative flex h-8 w-8 items-center justify-center rounded-lg border transition-all ${
+                        selected
+                          ? 'scale-105 border-white'
+                          : 'border-white/15 opacity-80 hover:opacity-100'
+                      }`}
+                      style={{
+                        backgroundColor: `rgb(${preset.accentRgb})`
+                      }}
+                    >
+                      {selected && <Check className="h-4 w-4 text-white drop-shadow" />}
+                    </button>
+                  )
+                })}
               </div>
+            }
+          />
 
-              <p className="text-[11px] text-slate-400">
-                {updateStatus === 'checking' && 'Checking GitHub Releases for a newer version…'}
-                {updateStatus === 'idle' &&
-                  'Checks github.com/davide108/pulsedeck for the latest release.'}
-                {updateStatus === 'not-available' &&
-                  `You are running the latest release${updateState?.checkedAt ? ` (checked ${new Date(updateState.checkedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})` : ''}.`}
-                {updateStatus === 'available' &&
-                  (updateState?.canAutoInstall
-                    ? `${updateState.releaseName || `PulseDeck v${updateState.latestVersion}`} is ready to download and install automatically.`
-                    : `${updateState?.releaseName || `PulseDeck v${updateState?.latestVersion}`} is available on GitHub Releases.`)}
-                {updateStatus === 'downloading' &&
-                  `Downloading v${updateState?.latestVersion ?? ''}… ${Math.round(updateState?.downloadPercent ?? 0)}% (${formatBytes(updateState?.transferredBytes ?? 0)} / ${formatBytes(updateState?.totalBytes ?? 0)}${updateState?.bytesPerSecond ? ` · ${formatBytes(updateState.bytesPerSecond)}/s` : ''})`}
-                {updateStatus === 'downloaded' &&
-                  `PulseDeck v${updateState?.latestVersion ?? ''} has been downloaded. Restart now to finish installing.`}
-                {updateStatus === 'error' && (updateState?.error || 'Could not reach GitHub Releases.')}
+          <div className="space-y-2.5 pt-1">
+            <div>
+              <p className="text-xs font-semibold text-slate-100">DJ Booth Deck Color Pairing</p>
+              <p className="mt-0.5 text-[11px] text-slate-400">
+                Select the hardware channel color pairing for Deck A and Deck B across the DJ Booth, waveforms, and deck badges.
               </p>
-              {updateStatus === 'downloaded' && updateState?.error && (
-                <p className="text-[11px] text-rose-300">{updateState.error}</p>
-              )}
             </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              {updateStatus === 'downloaded' ? (
-                <button
-                  type="button"
-                  onClick={() => void installUpdate()}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-xl bg-accent px-3.5 text-xs font-semibold text-white shadow-glow transition hover:brightness-110"
-                >
-                  <RotateCcw className="h-3.5 w-3.5" />
-                  <span>Restart &amp; Install</span>
-                </button>
-              ) : updateStatus === 'available' ? (
-                <button
-                  type="button"
-                  onClick={() => void downloadUpdate()}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-xl bg-accent px-3.5 text-xs font-semibold text-white shadow-glow transition hover:brightness-110"
-                >
-                  {updateState?.canAutoInstall ? (
-                    <>
-                      <Download className="h-3.5 w-3.5" />
-                      <span>Download &amp; Install</span>
-                    </>
-                  ) : (
-                    <>
-                      <ExternalLink className="h-3.5 w-3.5" />
-                      <span>Download Update</span>
-                    </>
-                  )}
-                </button>
-              ) : null}
-
-              <button
-                type="button"
-                disabled={isCheckingUpdate || isDownloadingUpdate}
-                onClick={() => void checkForUpdates()}
-                className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.06] px-3 text-xs font-semibold text-slate-100 transition hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {isCheckingUpdate ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin text-accentGlow" />
-                ) : (
-                  <RefreshCw className="h-3.5 w-3.5 text-accentGlow" />
-                )}
-                <span>{isCheckingUpdate ? 'Checking…' : 'Check for Updates'}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => void openUpdateReleasePage()}
-                title="Open GitHub Releases page"
-                className="inline-flex h-8 items-center gap-1 rounded-xl border border-white/10 bg-white/[0.04] px-2.5 text-xs text-slate-300 transition hover:bg-white/10 hover:text-white"
-              >
-                <ExternalLink className="h-3.5 w-3.5" />
-              </button>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {DECK_COLOR_PRESETS.map((preset) => {
+                const selected = activeDeckColorPreset === preset.id
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => updateAppearanceSettings({ deckColorPreset: preset.id })}
+                    className={`flex items-center justify-between gap-3 rounded-lg border px-3 py-2.5 text-left transition-colors ${
+                      selected
+                        ? 'border-accent/65 bg-accent/10 text-white'
+                        : 'border-white/10 bg-surfaceInset text-slate-200 hover:border-white/20 hover:bg-white/[0.04]'
+                    }`}
+                  >
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <span className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-white/10 bg-black/35 px-2 py-1">
+                        <span
+                          className="h-2.5 w-2.5 rounded-full"
+                          style={{ backgroundColor: preset.deckAHex }}
+                          title={`Deck A: ${preset.deckAHex}`}
+                        />
+                        <span
+                          className="h-2.5 w-2.5 rounded-full"
+                          style={{ backgroundColor: preset.deckBHex }}
+                          title={`Deck B: ${preset.deckBHex}`}
+                        />
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block truncate text-xs font-semibold text-slate-100">
+                          {preset.name}
+                        </span>
+                        <span className="block truncate text-[11px] text-slate-400">
+                          {preset.tag}
+                        </span>
+                      </span>
+                    </div>
+                    {selected && <Check className="h-4 w-4 shrink-0 text-accent" />}
+                  </button>
+                )
+              })}
             </div>
           </div>
 
-          {isDownloadingUpdate && (
-            <div className="space-y-1.5">
-              <div className="h-2 w-full overflow-hidden rounded-full bg-white/10">
-                <div
-                  className="h-full rounded-full bg-gradient-to-r from-accent to-accentGlow transition-all duration-200"
-                  style={{ width: `${Math.max(2, Math.min(100, updateState?.downloadPercent ?? 0))}%` }}
-                />
-              </div>
-            </div>
-          )}
-
-          {updateState?.releaseNotes && (updateStatus === 'available' || updateStatus === 'downloaded') && (
-            <div className="max-h-28 overflow-y-auto rounded-xl border border-white/[0.06] bg-black/25 px-3.5 py-2.5 text-[11px] leading-relaxed text-slate-300 whitespace-pre-wrap">
-              {updateState.releaseNotes}
-            </div>
-          )}
-
           <SettingRow
-            title="Check for Updates Automatically on Startup"
-            description="Quietly check GitHub Releases in the background when PulseDeck launches."
+            title="Show Intro / Outro Cue Markers on Waveforms"
+            description="Display subtle vertical silence threshold markers on player and deck waveforms."
             control={
               <ToggleSwitch
-                checked={autoCheckUpdates}
-                onChange={setAutoCheckUpdates}
-                label="Toggle automatic startup update checks"
+                checked={appearanceSettings.showWaveformCues}
+                onChange={(showWaveformCues) =>
+                  updateAppearanceSettings({ showWaveformCues })
+                }
+                label="Toggle waveform cue markers"
+              />
+            }
+          />
+
+          <SettingRow
+            title="Compact Sidebar"
+            description="Collapse the left navigation sidebar to icon-only mode."
+            control={
+              <ToggleSwitch
+                checked={sidebarCollapsed}
+                onChange={setSidebarCollapsed}
+                label="Toggle compact sidebar"
+              />
+            }
+          />
+
+          <SettingRow
+            title="Performance / Reduced Effects Mode"
+            description="Disables glass blur, ambient glows, and caps visualizer FPS for smoother performance on low-end PCs."
+            control={
+              <ToggleSwitch
+                checked={appearanceSettings.reducedEffects}
+                onChange={(reducedEffects) =>
+                  updateAppearanceSettings({ reducedEffects })
+                }
+                label="Toggle performance reduced effects mode"
               />
             }
           />
         </SettingsSection>
 
-        {/* 1. Playback & Transport */}
+        {/* Playback & Transport */}
         <SettingsSection
-          icon={<Play className="h-4 w-4" />}
           title="Playback & Transport"
-          subtitle="Normal one-after-another playback controls, shuffle order, repeat behavior, and seek increments."
+          subtitle="Sequential playback controls, shuffle order, repeat behavior, and keyboard seek increments."
         >
-          <div className="rounded-xl border border-white/[0.07] bg-white/[0.025] px-3.5 py-2.5 text-[11px] text-slate-300">
+          <p className="border-l-2 border-accent/55 pl-3 text-xs text-slate-300">
             By default, PulseDeck plays tracks sequentially one after another without crossfading. Toggle{' '}
-            <strong className="text-white">Auto-Mix</strong> whenever you want automatic DJ transitions.
-          </div>
+            <strong className="font-semibold text-white">Auto-Mix</strong> whenever you want automatic DJ transitions.
+          </p>
 
           <SettingRow
             title="Shuffle (Random Order)"
@@ -475,7 +464,7 @@ export function SettingsView() {
             control={
               <div className="flex items-center gap-2.5">
                 <Shuffle
-                  className={`h-4 w-4 ${shuffle ? 'text-accentGlow' : 'text-slate-500'}`}
+                  className={`h-4 w-4 ${shuffle ? 'text-accent' : 'text-slate-400'}`}
                 />
                 <ToggleSwitch checked={shuffle} onChange={setShuffle} label="Toggle shuffle" />
               </div>
@@ -486,7 +475,7 @@ export function SettingsView() {
             title="Repeat Mode"
             description="Stop at the end of the list, replay all songs in a loop, or repeat the current song."
             control={
-              <div className="inline-flex rounded-xl border border-white/10 bg-black/30 p-1">
+              <div className="inline-flex rounded-lg border border-white/10 bg-surfaceInset p-1">
                 {repeatOptions.map((opt) => {
                   const active = repeatMode === opt.id
                   return (
@@ -494,9 +483,9 @@ export function SettingsView() {
                       key={opt.id}
                       type="button"
                       onClick={() => setRepeatMode(opt.id)}
-                      className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
+                      className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
                         active
-                          ? 'bg-accent text-white shadow-glow'
+                          ? 'bg-accent text-white'
                           : 'text-slate-400 hover:text-white'
                       }`}
                     >
@@ -513,15 +502,15 @@ export function SettingsView() {
             title="Keyboard Seek Step"
             description="Seconds jumped when pressing Left / Right arrow keys (hold Shift for 3x)."
             control={
-              <div className="inline-flex rounded-xl border border-white/10 bg-black/30 p-1">
+              <div className="inline-flex rounded-lg border border-white/10 bg-surfaceInset p-1">
                 {SEEK_STEPS.map((sec) => (
                   <button
                     key={sec}
                     type="button"
                     onClick={() => updateAudioSettings({ seekStepSec: sec })}
-                    className={`rounded-lg px-3 py-1 font-mono text-xs font-semibold transition-all ${
+                    className={`rounded-md px-3 py-1 font-mono text-xs font-semibold transition-colors ${
                       audioSettings.seekStepSec === sec
-                        ? 'bg-accent text-white shadow-glow'
+                        ? 'bg-accent text-white'
                         : 'text-slate-400 hover:text-white'
                     }`}
                   >
@@ -533,11 +522,10 @@ export function SettingsView() {
           />
         </SettingsSection>
 
-        {/* 2. Auto-Mix / DJ Engine */}
+        {/* Auto-Mix / DJ Engine */}
         <SettingsSection
-          icon={<Radio className="h-4 w-4" />}
           title="Auto-Mix & DJ Engine"
-          subtitle="Optional harmonic mixing, transition curve style, BPM tempo sync, and adaptive queue selection."
+          subtitle="Harmonic mixing, transition curve style, BPM tempo sync, and adaptive queue selection."
         >
           <SettingRow
             title="Enable Auto-Mix (Shortcut: D)"
@@ -555,7 +543,7 @@ export function SettingsView() {
             title="Transition Style"
             description="Choose how Deck A and Deck B blend during automatic and manual Mix Next transitions."
             control={
-              <div className="inline-flex rounded-xl border border-white/10 bg-black/30 p-1">
+              <div className="inline-flex rounded-lg border border-white/10 bg-surfaceInset p-1">
                 {MIX_STYLES.map((style) => {
                   const active = autoDjConfig.mixStyle === style.id
                   return (
@@ -564,9 +552,9 @@ export function SettingsView() {
                       type="button"
                       title={style.hint}
                       onClick={() => updateAutoDjConfig({ mixStyle: style.id })}
-                      className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
+                      className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
                         active
-                          ? 'bg-accent text-white shadow-glow'
+                          ? 'bg-accent text-white'
                           : 'text-slate-400 hover:text-white'
                       }`}
                     >
@@ -583,11 +571,11 @@ export function SettingsView() {
             description="Set crossfade overlap in fixed seconds (4–16s) or beat-aligned bars from track BPM."
             control={
               <div className="flex flex-wrap items-center gap-3">
-                <div className="inline-flex rounded-lg border border-white/10 bg-black/30 p-0.5 text-[11px]">
+                <div className="inline-flex rounded-lg border border-white/10 bg-surfaceInset p-0.5 text-[11px]">
                   <button
                     type="button"
                     onClick={() => updateAutoDjConfig({ durationMode: 'fixed' })}
-                    className={`rounded-md px-2.5 py-1 font-semibold ${
+                    className={`rounded-md px-2.5 py-1 font-semibold transition-colors ${
                       autoDjConfig.durationMode === 'fixed'
                         ? 'bg-white/15 text-white'
                         : 'text-slate-400 hover:text-white'
@@ -598,7 +586,7 @@ export function SettingsView() {
                   <button
                     type="button"
                     onClick={() => updateAutoDjConfig({ durationMode: 'bars' })}
-                    className={`rounded-md px-2.5 py-1 font-semibold ${
+                    className={`rounded-md px-2.5 py-1 font-semibold transition-colors ${
                       autoDjConfig.durationMode === 'bars'
                         ? 'bg-white/15 text-white'
                         : 'text-slate-400 hover:text-white'
@@ -621,7 +609,7 @@ export function SettingsView() {
                         updateAutoDjConfig({ durationSec: Number(e.target.value) })
                       }
                       aria-label="Auto-Mix duration in seconds"
-                      className="h-1.5 w-28 accent-indigo-400 disabled:opacity-40"
+                      className="studio-range h-1.5 w-28"
                     />
                     <span className="w-9 font-mono text-xs tabular-nums text-white">
                       {autoDjConfig.mixStyle === 'quick-cut'
@@ -630,16 +618,16 @@ export function SettingsView() {
                     </span>
                   </div>
                 ) : (
-                  <div className="inline-flex rounded-xl border border-white/10 bg-black/30 p-1">
+                  <div className="inline-flex rounded-lg border border-white/10 bg-surfaceInset p-1">
                     {BAR_OPTIONS.map((bars) => (
                       <button
                         key={bars}
                         type="button"
                         disabled={autoDjConfig.mixStyle === 'quick-cut'}
                         onClick={() => updateAutoDjConfig({ durationBars: bars })}
-                        className={`rounded-lg px-2.5 py-1 font-mono text-xs font-semibold transition-colors disabled:opacity-40 ${
+                        className={`rounded-md px-2.5 py-1 font-mono text-xs font-semibold transition-colors disabled:opacity-40 ${
                           autoDjConfig.durationBars === bars
-                            ? 'bg-accent/30 text-accentGlow'
+                            ? 'bg-accent text-white'
                             : 'text-slate-400 hover:text-white'
                         }`}
                       >
@@ -669,7 +657,7 @@ export function SettingsView() {
                       updateAutoDjConfig({ tempoMatchMaxPct: Number(e.target.value) })
                     }
                     aria-label="Max tempo match percent"
-                    className="h-1.5 w-24 accent-indigo-400 disabled:opacity-40"
+                    className="studio-range h-1.5 w-24"
                   />
                   <span className="w-10 font-mono text-xs tabular-nums text-slate-200">
                     ±{autoDjConfig.tempoMatchMaxPct}%
@@ -689,7 +677,7 @@ export function SettingsView() {
             description="Restrict Auto-Mix queue picks to your entire library, liked songs, a specific folder, or a playlist."
             control={
               <div className="flex flex-wrap items-center gap-2">
-                <div className="inline-flex rounded-xl border border-white/10 bg-black/30 p-1">
+                <div className="inline-flex rounded-lg border border-white/10 bg-surfaceInset p-1">
                   {(['library', 'liked', 'folder', 'playlist'] as const).map((scopeType) => {
                     const disabled =
                       (scopeType === 'liked' && facets.likedTracks === 0) ||
@@ -702,9 +690,9 @@ export function SettingsView() {
                         type="button"
                         disabled={disabled}
                         onClick={() => handleScopeTypeChange(scopeType)}
-                        className={`rounded-lg px-2.5 py-1 text-xs font-semibold capitalize transition-colors ${
+                        className={`rounded-md px-2.5 py-1 text-xs font-semibold capitalize transition-colors ${
                           active
-                            ? 'bg-accent text-white shadow-glow'
+                            ? 'bg-accent text-white'
                             : 'text-slate-400 hover:text-white disabled:opacity-35'
                         }`}
                       >
@@ -723,7 +711,7 @@ export function SettingsView() {
                       })
                     }
                     aria-label="Auto-Mix folder scope"
-                    className="h-8 max-w-[180px] rounded-xl border border-white/10 bg-[#121520] px-2.5 text-xs text-slate-200 focus:border-accent/60 focus:outline-none"
+                    className="h-8 max-w-[180px] rounded-lg border border-white/10 bg-surfaceInset px-2.5 text-xs text-slate-200 focus-visible:border-accent/70"
                   >
                     {activeFolders.map((f) => (
                       <option key={f.id} value={f.id}>
@@ -742,7 +730,7 @@ export function SettingsView() {
                       })
                     }
                     aria-label="Auto-Mix playlist scope"
-                    className="h-8 max-w-[180px] rounded-xl border border-white/10 bg-[#121520] px-2.5 text-xs text-slate-200 focus:border-accent/60 focus:outline-none"
+                    className="h-8 max-w-[180px] rounded-lg border border-white/10 bg-surfaceInset px-2.5 text-xs text-slate-200 focus-visible:border-accent/70"
                   >
                     {playlists.map((p) => (
                       <option key={p.id} value={p.id}>
@@ -770,7 +758,7 @@ export function SettingsView() {
                     updateAudioSettings({ manualCrossfadeSec: Number(e.target.value) })
                   }
                   aria-label="Manual override crossfade duration"
-                  className="h-1.5 w-28 accent-indigo-400"
+                  className="studio-range h-1.5 w-28"
                 />
                 <span className="w-11 font-mono text-xs tabular-nums text-white">
                   {audioSettings.manualCrossfadeSec.toFixed(2)}s
@@ -783,15 +771,15 @@ export function SettingsView() {
             title="Early Skip Learning Threshold"
             description="Skipping an Auto-Mix pick earlier than this lowers its session affinity."
             control={
-              <div className="inline-flex rounded-xl border border-white/10 bg-black/30 p-1">
+              <div className="inline-flex rounded-lg border border-white/10 bg-surfaceInset p-1">
                 {EARLY_SKIP_OPTIONS.map((sec) => (
                   <button
                     key={sec}
                     type="button"
                     onClick={() => updateLibrarySettings({ earlySkipThresholdSec: sec })}
-                    className={`rounded-lg px-2.5 py-1 font-mono text-xs font-semibold transition-all ${
+                    className={`rounded-md px-2.5 py-1 font-mono text-xs font-semibold transition-colors ${
                       librarySettings.earlySkipThresholdSec === sec
-                        ? 'bg-accent text-white shadow-glow'
+                        ? 'bg-accent text-white'
                         : 'text-slate-400 hover:text-white'
                     }`}
                   >
@@ -803,11 +791,10 @@ export function SettingsView() {
           />
         </SettingsSection>
 
-        {/* 3. Audio Output & DSP */}
+        {/* Audio Output & DSP */}
         <SettingsSection
-          icon={<Sliders className="h-4 w-4" />}
           title="Audio Output & DSP"
-          subtitle="Audio output device routing, headphone cue (PFL), master output level, loudness normalization, peak limiting, and Dual-Deck EQ reset."
+          subtitle="Audio output device routing, headphone cue (PFL), master output level, loudness normalization, and peak limiting."
         >
           <SettingRow
             title="Main Audio Output Device"
@@ -823,7 +810,7 @@ export function SettingsView() {
                   disabled={!isSinkIdSupported}
                   onChange={(e) => void setOutputDevice(e.target.value)}
                   aria-label="Main audio output device"
-                  className="h-8 w-56 max-w-full rounded-xl border border-white/10 bg-[#121520] px-2.5 text-xs text-slate-200 focus:border-accent/60 focus:outline-none disabled:cursor-not-allowed disabled:opacity-45"
+                  className="h-8 w-56 max-w-full rounded-lg border border-white/10 bg-surfaceInset px-2.5 text-xs text-slate-200 focus-visible:border-accent/70 disabled:cursor-not-allowed disabled:opacity-45"
                 >
                   <option value="">System Default</option>
                   {audioSettings.outputDeviceId &&
@@ -846,10 +833,10 @@ export function SettingsView() {
                   disabled={refreshingOutputs}
                   onClick={() => void handleRefreshAudioOutputs()}
                   title="Refresh detected audio output devices"
-                  className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.05] px-2.5 text-xs font-medium text-slate-200 transition-colors hover:bg-white/10 hover:text-white disabled:opacity-50"
+                  className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/10 bg-surfaceInset px-2.5 text-xs font-medium text-slate-200 transition-colors hover:bg-white/10 hover:text-white disabled:opacity-50"
                 >
                   <RefreshCw
-                    className={`h-3.5 w-3.5 ${refreshingOutputs ? 'animate-spin text-accentGlow' : ''}`}
+                    className={`h-3.5 w-3.5 ${refreshingOutputs ? 'animate-spin text-accent' : ''}`}
                   />
                   <span>Refresh</span>
                 </button>
@@ -870,7 +857,7 @@ export function SettingsView() {
                 disabled={!isSinkIdSupported}
                 onChange={(e) => void setCueOutputDevice(e.target.value)}
                 aria-label="Headphone cue output device"
-                className="h-8 w-56 max-w-full rounded-xl border border-white/10 bg-[#121520] px-2.5 text-xs text-slate-200 focus:border-accent/60 focus:outline-none disabled:cursor-not-allowed disabled:opacity-45"
+                className="h-8 w-56 max-w-full rounded-lg border border-white/10 bg-surfaceInset px-2.5 text-xs text-slate-200 focus-visible:border-accent/70 disabled:cursor-not-allowed disabled:opacity-45"
               >
                 <option value="">Disabled / None</option>
                 {audioSettings.cueOutputDeviceId &&
@@ -895,7 +882,7 @@ export function SettingsView() {
             description="Adjust Pre-Fade Listen (PFL) cue monitoring level independently of the master volume."
             control={
               <div className="flex items-center gap-3">
-                <Headphones className="h-4 w-4 text-accentGlow" />
+                <Headphones className="h-4 w-4 text-slate-400" />
                 <input
                   type="range"
                   min={0}
@@ -904,7 +891,7 @@ export function SettingsView() {
                   value={audioSettings.cueVolume}
                   onChange={(e) => setCueVolume(Number(e.target.value))}
                   aria-label="Headphone cue volume"
-                  className="h-1.5 w-32 accent-indigo-400"
+                  className="studio-range h-1.5 w-32"
                 />
                 <span className="w-10 text-right font-mono text-xs tabular-nums text-white">
                   {Math.round(audioSettings.cueVolume * 100)}%
@@ -945,7 +932,7 @@ export function SettingsView() {
                 <button
                   type="button"
                   onClick={toggleMute}
-                  className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 bg-white/[0.04] text-slate-300 hover:text-white transition-colors"
+                  className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 bg-surfaceInset text-slate-300 transition-colors hover:text-white"
                   title={muted ? 'Unmute' : 'Mute'}
                 >
                   {muted || volume === 0 ? (
@@ -962,7 +949,7 @@ export function SettingsView() {
                   value={muted ? 0 : volume}
                   onChange={(e) => setVolume(Number(e.target.value))}
                   aria-label="Master volume"
-                  className="h-1.5 w-32 accent-indigo-400"
+                  className="studio-range h-1.5 w-32"
                 />
                 <span className="w-10 text-right font-mono text-xs tabular-nums text-white">
                   {muted ? 'Mute' : `${Math.round(volume * 100)}%`}
@@ -978,7 +965,7 @@ export function SettingsView() {
               <button
                 type="button"
                 onClick={resetAllDeckEq}
-                className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.05] px-3 text-xs font-medium text-slate-200 hover:bg-white/10 hover:text-white transition-colors"
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/10 bg-surfaceInset px-3 text-xs font-medium text-slate-200 transition-colors hover:bg-white/10 hover:text-white"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
                 <span>Reset Deck A &amp; B EQ</span>
@@ -987,9 +974,153 @@ export function SettingsView() {
           />
         </SettingsSection>
 
-        {/* 4. Library & Background Analyzer */}
+        {/* Software Updates */}
         <SettingsSection
-          icon={<Activity className="h-4 w-4" />}
+          title="Software Updates"
+          subtitle="Check GitHub Releases for new versions of PulseDeck and install updates automatically."
+        >
+          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/[0.06] pb-3.5">
+            <div className="min-w-0 flex-1 space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs font-semibold text-white">
+                  PulseDeck v{currentVersion}
+                </span>
+
+                {updateStatus === 'not-available' && (
+                  <span className="inline-flex items-center gap-1 rounded-md border border-emerald-500/35 bg-emerald-500/15 px-2 py-0.5 text-[11px] font-semibold text-emerald-300">
+                    <CheckCircle2 className="h-3 w-3" />
+                    Up to date
+                  </span>
+                )}
+                {updateStatus === 'available' && (
+                  <span className="inline-flex items-center gap-1 rounded-md border border-accent/45 bg-accent/15 px-2 py-0.5 text-[11px] font-semibold text-slate-100">
+                    <Sparkles className="h-3 w-3 text-accent" />
+                    v{updateState?.latestVersion} available
+                  </span>
+                )}
+                {updateStatus === 'downloaded' && (
+                  <span className="inline-flex items-center gap-1 rounded-md border border-emerald-500/45 bg-emerald-500/20 px-2 py-0.5 text-[11px] font-semibold text-emerald-300">
+                    <CheckCircle2 className="h-3 w-3" />
+                    Ready to install
+                  </span>
+                )}
+                {updateStatus === 'error' && (
+                  <span className="inline-flex items-center gap-1 rounded-md border border-rose-500/40 bg-rose-500/15 px-2 py-0.5 text-[11px] font-semibold text-rose-300">
+                    <AlertCircle className="h-3 w-3" />
+                    Update failed
+                  </span>
+                )}
+              </div>
+
+              <p className="text-[11px] text-slate-400">
+                {updateStatus === 'checking' && 'Checking GitHub Releases for a newer version…'}
+                {updateStatus === 'idle' &&
+                  'Checks github.com/davide108/pulsedeck for the latest release.'}
+                {updateStatus === 'not-available' &&
+                  `You are running the latest release${updateState?.checkedAt ? ` (checked ${new Date(updateState.checkedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})` : ''}.`}
+                {updateStatus === 'available' &&
+                  (updateState?.canAutoInstall
+                    ? `${updateState.releaseName || `PulseDeck v${updateState.latestVersion}`} is ready to download and install automatically.`
+                    : `${updateState?.releaseName || `PulseDeck v${updateState?.latestVersion}`} is available on GitHub Releases.`)}
+                {updateStatus === 'downloading' &&
+                  `Downloading v${updateState?.latestVersion ?? ''}… ${Math.round(updateState?.downloadPercent ?? 0)}% (${formatBytes(updateState?.transferredBytes ?? 0)} / ${formatBytes(updateState?.totalBytes ?? 0)}${updateState?.bytesPerSecond ? ` · ${formatBytes(updateState.bytesPerSecond)}/s` : ''})`}
+                {updateStatus === 'downloaded' &&
+                  `PulseDeck v${updateState?.latestVersion ?? ''} has been downloaded. Restart now to finish installing.`}
+                {updateStatus === 'error' && (updateState?.error || 'Could not reach GitHub Releases.')}
+              </p>
+              {updateStatus === 'downloaded' && updateState?.error && (
+                <p className="text-[11px] text-rose-300">{updateState.error}</p>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {updateStatus === 'downloaded' ? (
+                <button
+                  type="button"
+                  onClick={() => void installUpdate()}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-accent px-3.5 text-xs font-semibold text-white transition hover:brightness-110"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  <span>Restart &amp; Install</span>
+                </button>
+              ) : updateStatus === 'available' ? (
+                <button
+                  type="button"
+                  onClick={() => void downloadUpdate()}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-accent px-3.5 text-xs font-semibold text-white transition hover:brightness-110"
+                >
+                  {updateState?.canAutoInstall ? (
+                    <>
+                      <Download className="h-3.5 w-3.5" />
+                      <span>Download &amp; Install</span>
+                    </>
+                  ) : (
+                    <>
+                      <ExternalLink className="h-3.5 w-3.5" />
+                      <span>Download Update</span>
+                    </>
+                  )}
+                </button>
+              ) : null}
+
+              <button
+                type="button"
+                disabled={isCheckingUpdate || isDownloadingUpdate}
+                onClick={() => void checkForUpdates()}
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/10 bg-surfaceInset px-3 text-xs font-semibold text-slate-100 transition hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {isCheckingUpdate ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin text-accent" />
+                ) : (
+                  <RefreshCw className="h-3.5 w-3.5 text-slate-300" />
+                )}
+                <span>{isCheckingUpdate ? 'Checking…' : 'Check for Updates'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => void openUpdateReleasePage()}
+                title="Open GitHub Releases page"
+                aria-label="Open GitHub Releases page"
+                className="inline-flex h-8 items-center gap-1 rounded-lg border border-white/10 bg-surfaceInset px-2.5 text-xs text-slate-300 transition hover:bg-white/10 hover:text-white"
+              >
+                <ExternalLink className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+
+          {isDownloadingUpdate && (
+            <div className="space-y-1.5">
+              <div className="h-2 w-full overflow-hidden rounded-full bg-surfaceInset">
+                <div
+                  className="h-full rounded-full bg-accent transition-all duration-200"
+                  style={{ width: `${Math.max(2, Math.min(100, updateState?.downloadPercent ?? 0))}%` }}
+                />
+              </div>
+            </div>
+          )}
+
+          {updateState?.releaseNotes && (updateStatus === 'available' || updateStatus === 'downloaded') && (
+            <div className="max-h-28 overflow-y-auto border-l-2 border-white/15 pl-3 text-xs leading-relaxed text-slate-300 whitespace-pre-wrap">
+              {updateState.releaseNotes}
+            </div>
+          )}
+
+          <SettingRow
+            title="Check for Updates Automatically on Startup"
+            description="Quietly check GitHub Releases in the background when PulseDeck launches."
+            control={
+              <ToggleSwitch
+                checked={autoCheckUpdates}
+                onChange={setAutoCheckUpdates}
+                label="Toggle automatic startup update checks"
+              />
+            }
+          />
+        </SettingsSection>
+
+        {/* Library & Background Analyzer */}
+        <SettingsSection
           title="Library & Background DSP Analyzer"
           subtitle="Manage background Web Worker BPM, Camelot Key, waveform peak, and silence cue indexing."
         >
@@ -1034,7 +1165,7 @@ export function SettingsView() {
                   <button
                     type="button"
                     onClick={pauseAnalysis}
-                    className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-amber-500/35 bg-amber-500/15 px-3 text-xs font-semibold text-amber-200 hover:bg-amber-500/25 transition-colors"
+                    className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-amber-500/35 bg-amber-500/15 px-3 text-xs font-semibold text-amber-200 transition-colors hover:bg-amber-500/25"
                   >
                     <Pause className="h-3.5 w-3.5" />
                     <span>Pause DSP</span>
@@ -1043,9 +1174,9 @@ export function SettingsView() {
                   <button
                     type="button"
                     onClick={resumeAnalysis}
-                    className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-accent/40 bg-accent/15 px-3 text-xs font-semibold text-white hover:bg-accent/25 transition-colors"
+                    className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-accent/40 bg-accent/15 px-3 text-xs font-semibold text-white transition-colors hover:bg-accent/25"
                   >
-                    <Activity className="h-3.5 w-3.5 text-accentGlow" />
+                    <Activity className="h-3.5 w-3.5 text-accent" />
                     <span>Run Pending Analysis</span>
                   </button>
                 )}
@@ -1053,7 +1184,7 @@ export function SettingsView() {
                 <button
                   type="button"
                   onClick={() => void rescanFolder()}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.05] px-3 text-xs font-medium text-slate-200 hover:bg-white/10 hover:text-white transition-colors"
+                  className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/10 bg-surfaceInset px-3 text-xs font-medium text-slate-200 transition-colors hover:bg-white/10 hover:text-white"
                 >
                   <RefreshCw className="h-3.5 w-3.5" />
                   <span>Rescan Folders</span>
@@ -1062,7 +1193,7 @@ export function SettingsView() {
                 <button
                   type="button"
                   onClick={() => setView('folders')}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.05] px-3 text-xs font-medium text-slate-200 hover:bg-white/10 hover:text-white transition-colors"
+                  className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/10 bg-surfaceInset px-3 text-xs font-medium text-slate-200 transition-colors hover:bg-white/10 hover:text-white"
                 >
                   <FolderCog className="h-3.5 w-3.5" />
                   <span>Manage Folders</span>
@@ -1072,9 +1203,8 @@ export function SettingsView() {
           />
         </SettingsSection>
 
-        {/* 4.5 Party Mode */}
+        {/* Party Mode */}
         <SettingsSection
-          icon={<Radio className="h-4 w-4" />}
           title="Party Mode (LAN Crowd DJ)"
           subtitle="Let guests scan a QR code on Wi-Fi to see Now Playing, vote on Up Next, and request songs."
         >
@@ -1091,7 +1221,7 @@ export function SettingsView() {
                   <button
                     type="button"
                     onClick={() => void stopParty()}
-                    className="h-8 rounded-xl border border-rose-500/40 bg-rose-500/15 px-3 text-xs font-semibold text-rose-200 hover:bg-rose-500/25 transition-colors"
+                    className="h-8 rounded-lg border border-rose-500/40 bg-rose-500/15 px-3 text-xs font-semibold text-rose-200 transition-colors hover:bg-rose-500/25"
                   >
                     Stop Party
                   </button>
@@ -1099,7 +1229,7 @@ export function SettingsView() {
                   <button
                     type="button"
                     onClick={() => void requestStartParty()}
-                    className="h-8 rounded-xl bg-accent px-3 text-xs font-semibold text-white shadow-glow hover:brightness-110 transition-all"
+                    className="h-8 rounded-lg bg-accent px-3 text-xs font-semibold text-white transition-all hover:brightness-110"
                   >
                     Start Party Mode
                   </button>
@@ -1124,7 +1254,7 @@ export function SettingsView() {
                   }
                 }}
                 aria-label="Party server port"
-                className="h-8 w-24 rounded-xl border border-white/10 bg-black/35 px-2.5 font-mono text-xs text-white focus:border-accent/60 focus:outline-none"
+                className="h-8 w-24 rounded-lg border border-white/10 bg-surfaceInset px-2.5 font-mono text-xs text-white focus-visible:border-accent/70"
               />
             }
           />
@@ -1142,7 +1272,7 @@ export function SettingsView() {
                   <button
                     type="button"
                     onClick={() => void regeneratePartyPin()}
-                    className="h-7 rounded-lg border border-white/10 bg-white/[0.05] px-2 font-mono text-[11px] font-semibold text-slate-200 hover:bg-white/10"
+                    className="h-7 rounded-md border border-white/10 bg-surfaceInset px-2 font-mono text-[11px] font-semibold text-slate-200 hover:bg-white/10"
                     title="Generate a new 4-digit PIN"
                   >
                     PIN: {partySession?.pin ?? partySettings.pin} ↻
@@ -1177,7 +1307,7 @@ export function SettingsView() {
                 <button
                   type="button"
                   onClick={() => openPartySetupModal(false)}
-                  className="h-7 rounded-lg border border-white/10 bg-white/[0.05] px-2.5 text-[11px] font-medium text-slate-200 hover:bg-white/10"
+                  className="h-7 rounded-md border border-white/10 bg-surfaceInset px-2.5 text-[11px] font-medium text-slate-200 hover:bg-white/10"
                 >
                   Tools Setup
                 </button>
@@ -1205,7 +1335,7 @@ export function SettingsView() {
                   <button
                     type="button"
                     onClick={() => void cleanPartyDownloads()}
-                    className="h-7 rounded-lg border border-rose-500/35 bg-rose-500/10 px-2.5 text-[11px] font-medium text-rose-200 hover:bg-rose-500/20"
+                    className="h-7 rounded-md border border-rose-500/35 bg-rose-500/10 px-2.5 text-[11px] font-medium text-rose-200 hover:bg-rose-500/20"
                   >
                     Clean Now
                   </button>
@@ -1222,125 +1352,26 @@ export function SettingsView() {
           />
         </SettingsSection>
 
-        {/* 5. Appearance & Interface */}
+        {/* Shortcuts & Reset */}
         <SettingsSection
-          icon={<Palette className="h-4 w-4" />}
-          title="Appearance & Interface"
-          subtitle="Album-art dynamic color theming, fallback accent palette, and waveform display options."
-        >
-          <SettingRow
-            title="Dynamic Album-Art Accent Colors"
-            description="Adapt theme accent and ambient glow to the active track's cover art."
-            control={
-              <ToggleSwitch
-                checked={appearanceSettings.dynamicThemeEnabled}
-                onChange={(dynamicThemeEnabled) =>
-                  updateAppearanceSettings({ dynamicThemeEnabled })
-                }
-                label="Toggle dynamic album-art theme"
-              />
-            }
-          />
-
-          <SettingRow
-            title="Accent Color Preset"
-            description="Used when Dynamic Accent Colors is turned off or when a track has no cover art."
-            control={
-              <div className="flex flex-wrap items-center gap-2">
-                {ACCENT_PRESETS.map((preset) => {
-                  const selected =
-                    appearanceSettings.customAccentRgb === preset.accentRgb &&
-                    appearanceSettings.customAccentGlowRgb === preset.accentGlowRgb
-                  return (
-                    <button
-                      key={preset.id}
-                      type="button"
-                      title={preset.name}
-                      onClick={() =>
-                        updateAppearanceSettings({
-                          customAccentRgb: preset.accentRgb,
-                          customAccentGlowRgb: preset.accentGlowRgb
-                        })
-                      }
-                      className={`relative flex h-8 w-8 items-center justify-center rounded-xl border transition-all ${
-                        selected
-                          ? 'scale-105 border-white shadow-glow'
-                          : 'border-white/15 opacity-80 hover:opacity-100'
-                      }`}
-                      style={{
-                        background: `linear-gradient(135deg, rgb(${preset.accentRgb}), rgb(${preset.accentGlowRgb}))`
-                      }}
-                    >
-                      {selected && <Check className="h-4 w-4 text-white drop-shadow" />}
-                    </button>
-                  )
-                })}
-              </div>
-            }
-          />
-
-          <SettingRow
-            title="Show Intro / Outro Cue Markers on Waveforms"
-            description="Display subtle vertical silence threshold markers on player and deck waveforms."
-            control={
-              <ToggleSwitch
-                checked={appearanceSettings.showWaveformCues}
-                onChange={(showWaveformCues) =>
-                  updateAppearanceSettings({ showWaveformCues })
-                }
-                label="Toggle waveform cue markers"
-              />
-            }
-          />
-
-          <SettingRow
-            title="Compact Sidebar"
-            description="Collapse the left navigation sidebar to icon-only mode."
-            control={
-              <ToggleSwitch
-                checked={sidebarCollapsed}
-                onChange={setSidebarCollapsed}
-                label="Toggle compact sidebar"
-              />
-            }
-          />
-
-          <SettingRow
-            title="Performance / Reduced Effects Mode"
-            description="Disables glass blur, ambient glows, and caps visualizer FPS for smoother performance on low-end PCs."
-            control={
-              <ToggleSwitch
-                checked={appearanceSettings.reducedEffects}
-                onChange={(reducedEffects) =>
-                  updateAppearanceSettings({ reducedEffects })
-                }
-                label="Toggle performance reduced effects mode"
-              />
-            }
-          />
-        </SettingsSection>
-
-        {/* 6. Shortcuts & Reset */}
-        <SettingsSection
-          icon={<Keyboard className="h-4 w-4" />}
           title="Keyboard Shortcuts & Reset"
           subtitle="Quick reference for global media keys and keyboard controls."
         >
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-x-8 sm:grid-cols-2">
             {getShortcutsList().map((item) => (
               <div
                 key={item.keys}
-                className="flex items-center justify-between rounded-xl border border-white/[0.06] bg-white/[0.025] px-3 py-2 text-xs"
+                className="flex items-center justify-between border-b border-white/[0.05] py-2 text-xs"
               >
                 <span className="text-slate-300">{item.desc}</span>
-                <kbd className="rounded-md border border-white/15 bg-black/40 px-2 py-0.5 font-mono text-[10px] font-semibold text-accentGlow">
+                <kbd className="rounded border border-white/15 bg-surfaceInset px-2 py-0.5 font-mono text-[11px] font-medium text-slate-200">
                   {item.keys}
                 </kbd>
               </div>
             ))}
           </div>
 
-          <div className="flex items-center justify-between border-t border-white/[0.07] pt-3">
+          <div className="flex flex-wrap items-center justify-between gap-4 border-t border-white/[0.07] pt-3">
             <div>
               <p className="text-xs font-semibold text-slate-200">Reset Preferences</p>
               <p className="text-[11px] text-slate-400">
@@ -1353,14 +1384,14 @@ export function SettingsView() {
                 <button
                   type="button"
                   onClick={() => void handleResetDefaults()}
-                  className="h-8 rounded-xl bg-rose-500 px-3 text-xs font-semibold text-white hover:bg-rose-400 transition-colors"
+                  className="h-8 rounded-lg bg-rose-500 px-3 text-xs font-semibold text-white transition-colors hover:bg-rose-400"
                 >
                   Confirm Reset
                 </button>
                 <button
                   type="button"
                   onClick={() => setConfirmReset(false)}
-                  className="h-8 rounded-xl border border-white/10 bg-white/[0.05] px-3 text-xs text-slate-300 hover:bg-white/10"
+                  className="h-8 rounded-lg border border-white/10 bg-surfaceInset px-3 text-xs text-slate-300 hover:bg-white/10"
                 >
                   Cancel
                 </button>
@@ -1369,7 +1400,7 @@ export function SettingsView() {
               <button
                 type="button"
                 onClick={() => setConfirmReset(true)}
-                className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-rose-500/35 bg-rose-500/10 px-3 text-xs font-semibold text-rose-200 hover:bg-rose-500/20 transition-colors"
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-rose-500/35 bg-rose-500/10 px-3 text-xs font-semibold text-rose-200 transition-colors hover:bg-rose-500/20"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
                 <span>Reset All Settings</span>

@@ -244,14 +244,14 @@ export function TrackTable({
     <div className="flex flex-1 flex-col overflow-hidden">
       {/* Sticky Column Headers */}
       <div
-        className={`grid ${gridTemplate} items-center gap-3 border-b border-white/[0.07] bg-surface/65 px-5 py-2.5 text-left backdrop-blur-md select-none`}
+        className={`grid ${gridTemplate} items-center gap-3 border-b border-white/[0.07] bg-[#0E1017] px-5 py-2.5 text-left select-none`}
       >
-        <span className="text-center text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+        <span className="text-center text-[11px] font-semibold uppercase tracking-wider text-slate-400">
           #
         </span>
         <div className="flex items-center gap-2">
           {renderSortHeader('Title', 'title')}
-          <span className="text-slate-600">/</span>
+          <span className="text-slate-400">/</span>
           {renderSortHeader('Artist', 'artist')}
         </div>
         {renderSortHeader('Album', 'album')}
@@ -262,11 +262,11 @@ export function TrackTable({
         {renderSortHeader('Key', 'camelot_key')}
         {renderSortHeader('Energy', 'energy')}
         <span title="Liked" className="flex items-center justify-center">
-          <Heart className="mx-auto h-3 w-3 text-slate-500" />
+          <Heart className="mx-auto h-3.5 w-3.5 text-slate-400" />
         </span>
         {renderSortHeader('Time', 'duration', 'right')}
         {playlistActions && (
-          <span className="text-right text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+          <span className="text-right text-[11px] font-semibold uppercase tracking-wider text-slate-400">
             Order
           </span>
         )}
@@ -287,6 +287,7 @@ export function TrackTable({
             return (
               <div
                 key={track.id}
+                data-track-row
                 style={{
                   position: 'absolute',
                   top: 0,
@@ -300,10 +301,10 @@ export function TrackTable({
                   e.preventDefault()
                   setContextState({ x: e.clientX, y: e.clientY, track })
                 }}
-                className={`group grid ${gridTemplate} items-center gap-3 rounded-xl px-2.5 transition-colors select-none ${
+                className={`group relative grid ${gridTemplate} items-center gap-3 rounded-lg px-2.5 transition-colors select-none before:absolute before:left-0 before:top-1.5 before:bottom-1.5 before:w-[3px] before:rounded-r-full ${
                   isActive
-                    ? 'bg-accent/15 border border-accent/30'
-                    : 'border border-transparent hover:bg-white/[0.045]'
+                    ? 'border border-accent/20 bg-accent/[0.09] before:bg-accent before:opacity-100'
+                    : 'border border-transparent before:opacity-0 hover:bg-white/[0.035]'
                 }`}
               >
                 {/* Index / Play Trigger */}
@@ -322,7 +323,7 @@ export function TrackTable({
                       </span>
                     ) : (
                       <>
-                        <span className="font-mono text-[11px] tabular-nums text-slate-500 group-hover:hidden">
+                        <span className="font-mono text-[11px] tabular-nums text-slate-400 group-hover:hidden">
                           {virtualRow.index + 1}
                         </span>
                         <Play className="hidden h-3.5 w-3.5 group-hover:block" />
@@ -354,14 +355,12 @@ export function TrackTable({
                 {/* Album */}
                 <div className="min-w-0 truncate text-xs text-slate-300">{track.album}</div>
 
-                {/* Genre Pill */}
+                {/* Genre */}
                 <div className="min-w-0">
                   {track.genre ? (
-                    <span className="inline-block max-w-full truncate rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[10px] font-medium text-slate-300">
-                      {track.genre}
-                    </span>
+                    <span className="block truncate text-xs text-slate-300">{track.genre}</span>
                   ) : (
-                    <span className="text-[11px] text-slate-600">—</span>
+                    <span className="text-xs text-slate-400">—</span>
                   )}
                 </div>
 
@@ -398,10 +397,10 @@ export function TrackTable({
                     className={`flex h-7 w-7 items-center justify-center rounded-lg transition-all ${
                       track.isLiked
                         ? 'text-rose-400 hover:bg-rose-500/15 hover:text-rose-300 opacity-100'
-                        : `text-slate-500 hover:bg-white/10 hover:text-rose-400 ${
+                        : `text-slate-400 hover:bg-white/10 hover:text-rose-400 ${
                             isActive
-                              ? 'opacity-70'
-                              : 'opacity-0 group-hover:opacity-100 focus:opacity-100'
+                              ? 'opacity-80'
+                              : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100'
                           }`
                     }`}
                   >
