@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { useLibraryStore } from '@/store/useLibraryStore'
 import { usePlayerStore } from '@/store/usePlayerStore'
+import { buildLiveRecapFromSession } from '@/utils/partyStats'
 import {
   DEFAULT_PARTY_SETTINGS,
   type PartyClearScope,
@@ -17,6 +18,7 @@ import {
 
 interface PartyState {
   session: PartySessionState | null
+  sessionStartedAt: number | null
   isStarting: boolean
   setupModalOpen: boolean
   pendingStartAfterSetup: boolean
@@ -37,6 +39,7 @@ interface PartyState {
   setEnlargedQrOpen: (open: boolean) => void
   setTvModeOpen: (open: boolean) => void
   openRecapModal: () => void
+  openExportRecap: () => void
   dismissRecap: () => void
   updatePartySettings: (patch: Partial<PartySettings>) => Promise<void>
   regeneratePin: () => Promise<void>
@@ -172,11 +175,21 @@ export const usePartyStore = create<PartyState>((set, get) => {
       }
     }
 
+    const prevActive = Boolean(get().session?.active)
+
     if (nextState.active) {
+      const nextStartedAt = !prevActive ? Date.now() : (get().sessionStartedAt ?? Date.now())
+      const isNewSession = !prevActive && nextState.active
+      const nextRecapModalOpen = isNewSession ? false : get().recapModalOpen
+      const nextActiveRecap = nextRecapModalOpen
+        ? buildLiveRecapFromSession(nextState, nextStartedAt)
+        : (nextState.lastRecap ?? null)
+
       set({
         session: nextState,
-        recapModalOpen: false,
-        activeRecap: nextState.lastRecap ?? null
+        sessionStartedAt: nextStartedAt,
+        recapModalOpen: nextRecapModalOpen,
+        activeRecap: nextActiveRecap
       })
     } else if (
       nextState.lastRecap &&
@@ -185,6 +198,7 @@ export const usePartyStore = create<PartyState>((set, get) => {
       lastHandledRecapSessionId = nextState.lastRecap.sessionId
       set({
         session: nextState,
+        sessionStartedAt: null,
         activeRecap: nextState.lastRecap,
         recapModalOpen: true,
         tvModeOpen: false
@@ -192,6 +206,7 @@ export const usePartyStore = create<PartyState>((set, get) => {
     } else {
       set((state) => ({
         session: nextState,
+        sessionStartedAt: null,
         activeRecap: nextState.lastRecap ?? state.activeRecap,
         tvModeOpen: false
       }))
@@ -206,6 +221,7 @@ export const usePartyStore = create<PartyState>((set, get) => {
 
   return {
     session: null,
+    sessionStartedAt: null,
     isStarting: false,
     setupModalOpen: false,
     pendingStartAfterSetup: false,
@@ -526,6 +542,19 @@ export const usePartyStore = create<PartyState>((set, get) => {
       if (!recap) return
       lastHandledRecapSessionId = recap.sessionId
       set({ activeRecap: recap, recapModalOpen: true })
+    },
+
+    openExportRecap: () => {
+      const { session, sessionStartedAt, activeRecap } = get()
+      if (session?.active) {
+        const liveRecap = buildLiveRecapFromSession(session, sessionStartedAt)
+        set({ activeRecap: liveRecap, recapModalOpen: true })
+        return
+      }
+      const fallback = activeRecap ?? session?.lastRecap ?? null
+      if (!fallback) return
+      lastHandledRecapSessionId = fallback.sessionId
+      set({ activeRecap: fallback, recapModalOpen: true })
     },
 
     dismissRecap: () => {

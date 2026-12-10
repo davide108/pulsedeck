@@ -20,7 +20,7 @@ export function EnergyMeter({
 }: EnergyMeterProps) {
   if (energy === null || !Number.isFinite(energy)) {
     return (
-      <div className={`inline-flex items-center gap-1.5 text-slate-500 ${className}`}>
+      <div className={`inline-flex items-center gap-1.5 text-slate-400 ${className}`}>
         <div className="flex items-center gap-0.5">
           {[0, 1, 2, 3, 4].map((idx) => (
             <span

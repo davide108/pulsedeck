@@ -112,6 +112,23 @@ describe('performance optimizations (Pack 3)', () => {
     expect(repos.settings.getAll().appearance.reducedEffects).toBe(false)
   })
 
+  it('defaults appearance.fontSizePreset to default, persists valid presets, and ignores invalid values', () => {
+    const { repos } = openMemoryDb()
+
+    const initial = repos.settings.getAll()
+    expect(initial.appearance.fontSizePreset).toBe('default')
+
+    const updated = repos.settings.set('appearance', {
+      ...initial.appearance,
+      fontSizePreset: 'large'
+    })
+    expect(updated.appearance.fontSizePreset).toBe('large')
+    expect(repos.settings.getAll().appearance.fontSizePreset).toBe('large')
+
+    repos.settings.setRaw('appearance', { fontSizePreset: 'huge-invalid' })
+    expect(repos.settings.getAll().appearance.fontSizePreset).toBeUndefined()
+  })
+
   it('ArtworkCache deduplicates repeated saves across extensions and falls back gracefully without nativeImage', async () => {
     const userDataDir = createTempDir('pulsedeck-artwork-test-')
     const cache = new ArtworkCache(userDataDir)

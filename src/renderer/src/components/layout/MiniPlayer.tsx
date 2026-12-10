@@ -1,4 +1,10 @@
 import {
+  useRef,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type MouseEvent as ReactMouseEvent,
+  type PointerEvent as ReactPointerEvent
+} from 'react'
+import {
   Heart,
   Maximize2,
   Pause,
@@ -8,7 +14,10 @@ import {
   Repeat1,
   Shuffle,
   SkipBack,
-  SkipForward
+  SkipForward,
+  Volume1,
+  Volume2,
+  VolumeX
 } from 'lucide-react'
 import { ArtworkCover } from '@/components/common/ArtworkCover'
 import { KeyBadge } from '@/components/common/KeyBadge'
@@ -23,28 +32,104 @@ export function MiniPlayer() {
   const autoDjEnabled = usePlayerStore((s) => s.autoDjConfig.enabled)
   const shuffle = usePlayerStore((s) => s.shuffle)
   const repeatMode = usePlayerStore((s) => s.repeatMode)
+  const volume = usePlayerStore((s) => s.volume)
+  const muted = usePlayerStore((s) => s.muted)
+  const seekStepSec = usePlayerStore((s) => s.audioSettings?.seekStepSec ?? 5)
 
   const togglePlayPause = usePlayerStore((s) => s.togglePlayPause)
   const skipNext = usePlayerStore((s) => s.skipNext)
   const previousTrack = usePlayerStore((s) => s.previousTrack)
   const seek = usePlayerStore((s) => s.seek)
+  const setVolume = usePlayerStore((s) => s.setVolume)
+  const toggleMute = usePlayerStore((s) => s.toggleMute)
   const toggleShuffle = usePlayerStore((s) => s.toggleShuffle)
   const cycleRepeatMode = usePlayerStore((s) => s.cycleRepeatMode)
   const toggleAutoDj = usePlayerStore((s) => s.toggleAutoDj)
   const setMiniPlayer = usePlayerStore((s) => s.setMiniPlayer)
   const toggleTrackLike = useLibraryStore((s) => s.toggleTrackLike)
 
+  const isDraggingRef = useRef(false)
+  const activePointerIdRef = useRef<number | null>(null)
+
   const activeDeck = telemetry.decks[telemetry.activeDeckId]
   const duration = activeDeck.duration || activeTrack?.duration || 0
   const currentTime = activeDeck.currentTime || 0
   const progressPct = duration > 0 ? Math.min(100, Math.max(0, (currentTime / duration) * 100)) : 0
+  const VolumeIcon = muted || volume === 0 ? VolumeX : volume < 0.5 ? Volume1 : Volume2
+  const effectiveVolumePct = Math.round((muted ? 0 : volume) * 100)
 
-  const handleProgressClick = (e: React.MouseEvent<HTMLDivElement>) => {
+  const seekFromClientX = (el: HTMLDivElement, clientX: number) => {
     if (duration <= 0) return
-    const rect = e.currentTarget.getBoundingClientRect()
+    const rect = el.getBoundingClientRect()
     if (rect.width <= 0) return
-    const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width))
+    const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width))
     seek(ratio * duration)
+  }
+
+  const handleProgressClick = (e: ReactMouseEvent<HTMLDivElement>) => {
+    seekFromClientX(e.currentTarget, e.clientX)
+  }
+
+  const handleProgressPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (duration <= 0) return
+    isDraggingRef.current = true
+    activePointerIdRef.current = e.pointerId
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId)
+    } catch {
+      // Ignore pointer capture errors in headless/JSDOM environments
+    }
+    seekFromClientX(e.currentTarget, e.clientX)
+  }
+
+  const handleProgressPointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (!isDraggingRef.current || duration <= 0) return
+    seekFromClientX(e.currentTarget, e.clientX)
+  }
+
+  const handleProgressPointerEnd = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (!isDraggingRef.current) return
+    isDraggingRef.current = false
+    if (activePointerIdRef.current !== null) {
+      try {
+        if (e.currentTarget.hasPointerCapture?.(activePointerIdRef.current)) {
+          e.currentTarget.releasePointerCapture(activePointerIdRef.current)
+        }
+      } catch {
+        // Ignore pointer capture errors in headless/JSDOM environments
+      }
+      activePointerIdRef.current = null
+    }
+  }
+
+  const handleProgressKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (duration <= 0) return
+    const stepSec = Math.max(1, seekStepSec || 5)
+    const delta = e.shiftKey ? stepSec * 3 : stepSec
+    switch (e.key) {
+      case 'ArrowLeft':
+      case 'ArrowDown':
+        e.preventDefault()
+        e.stopPropagation()
+        seek(Math.max(0, currentTime - delta))
+        break
+      case 'ArrowRight':
+      case 'ArrowUp':
+        e.preventDefault()
+        e.stopPropagation()
+        seek(Math.min(duration, currentTime + delta))
+        break
+      case 'Home':
+        e.preventDefault()
+        e.stopPropagation()
+        seek(0)
+        break
+      case 'End':
+        e.preventDefault()
+        e.stopPropagation()
+        seek(duration)
+        break
+    }
   }
 
   return (
@@ -68,18 +153,21 @@ export function MiniPlayer() {
           <p className="truncate text-xs text-slate-400">
             {activeTrack?.artist ?? 'Select a track to begin'}
           </p>
-          <div className="mt-1 flex items-center gap-1.5">
+          <div className="mt-1 flex flex-wrap items-center gap-1.5">
             {activeTrack?.bpm && (
-              <span className="rounded bg-white/[0.07] px-1.5 py-0.5 font-mono text-[10px] text-slate-300">
+              <span className="rounded bg-white/[0.07] px-1.5 py-0.5 font-mono text-[11px] text-slate-300">
                 {formatBpm(activeTrack.bpm)} BPM
               </span>
             )}
             {activeTrack?.camelotKey && <KeyBadge camelotKey={activeTrack.camelotKey} size="xs" />}
             {telemetry.transition.active && (
-              <span className="rounded bg-accent/25 px-1.5 py-0.5 text-[10px] font-semibold text-accentGlow animate-pulse">
+              <span className="rounded bg-accent/25 px-1.5 py-0.5 text-[11px] font-semibold text-accentGlow animate-pulse">
                 Mixing
               </span>
             )}
+            <span className="rounded bg-white/[0.07] px-1.5 py-0.5 font-mono text-[11px] text-slate-400">
+              Deck {telemetry.activeDeckId}
+            </span>
           </div>
         </div>
 
@@ -121,30 +209,37 @@ export function MiniPlayer() {
       <div className="no-drag space-y-1">
         <div
           onClick={handleProgressClick}
+          onPointerDown={handleProgressPointerDown}
+          onPointerMove={handleProgressPointerMove}
+          onPointerUp={handleProgressPointerEnd}
+          onPointerCancel={handleProgressPointerEnd}
+          onKeyDown={handleProgressKeyDown}
           role="slider"
+          tabIndex={0}
           aria-label="Track progress"
           aria-valuemin={0}
           aria-valuemax={Math.round(duration)}
           aria-valuenow={Math.round(currentTime)}
-          className="group relative h-2 w-full cursor-pointer rounded-full bg-white/10 overflow-hidden"
+          aria-valuetext={`${formatDuration(currentTime)} of ${formatDuration(duration)}`}
+          className="group relative h-2 w-full cursor-pointer rounded-full bg-white/10 overflow-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
         >
           <div
             className="h-full rounded-full bg-gradient-to-r from-accent to-accentGlow transition-[width] duration-75"
             style={{ width: `${progressPct}%` }}
           />
         </div>
-        <div className="flex justify-between font-mono text-[10px] tabular-nums text-slate-400">
+        <div className="flex justify-between font-mono text-[11px] tabular-nums text-slate-400">
           <span>{formatDuration(currentTime)}</span>
           <span>{formatDuration(duration)}</span>
         </div>
       </div>
 
       {/* Controls Row */}
-      <div className="no-drag flex items-center justify-between">
+      <div className="no-drag flex items-center justify-between gap-2">
         <button
           type="button"
           onClick={toggleAutoDj}
-          className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-semibold transition-all ${
+          className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-all ${
             autoDjEnabled
               ? 'border-accent/50 bg-accent/20 text-white shadow-glow'
               : 'border-white/10 bg-white/[0.04] text-slate-400 hover:text-white'
@@ -154,7 +249,7 @@ export function MiniPlayer() {
           <span>Auto-Mix</span>
         </button>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-1">
           <button
             type="button"
             onClick={toggleShuffle}
@@ -215,9 +310,28 @@ export function MiniPlayer() {
           </button>
         </div>
 
-        <span className="w-[64px] text-right font-mono text-[10px] text-slate-500">
-          Deck {telemetry.activeDeckId}
-        </span>
+        <div className="flex shrink-0 items-center gap-1.5">
+          <button
+            type="button"
+            onClick={toggleMute}
+            title={muted ? 'Unmute (M)' : 'Mute (M)'}
+            aria-label={muted ? 'Unmute' : 'Mute'}
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-slate-300 hover:bg-white/10 hover:text-white transition-colors"
+          >
+            <VolumeIcon className="h-3.5 w-3.5" />
+          </button>
+          <input
+            type="range"
+            min={0}
+            max={1}
+            step={0.01}
+            value={muted ? 0 : volume}
+            onChange={(e) => setVolume(Number(e.target.value))}
+            aria-label="Master volume"
+            title={`Master volume: ${effectiveVolumePct}%`}
+            className="studio-range w-12 cursor-pointer"
+          />
+        </div>
       </div>
     </div>
   )

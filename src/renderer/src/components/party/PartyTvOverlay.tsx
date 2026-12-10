@@ -508,7 +508,7 @@ export function PartyTvOverlay() {
 
   return (
     <div
-      className={`flex h-screen w-screen flex-col overflow-hidden bg-[#06070c] text-slate-100 select-none ${
+      className={`flex h-screen w-screen flex-col overflow-hidden bg-surface0 text-slate-100 select-none ${
         isChromeIdle ? 'cursor-none' : ''
       }`}
       aria-label="Party Mode TV Big-Screen Display"
@@ -534,7 +534,7 @@ export function PartyTvOverlay() {
       </div>
 
       {/* Top Bar */}
-      <header className="relative z-10 flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] bg-black/25 px-6 py-4 backdrop-blur-xl">
+      <header className="relative z-10 flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] bg-surface1/95 px-6 py-4">
         {/* Live Party Indicator */}
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-2 text-sm font-bold tracking-wide text-white">
@@ -729,10 +729,11 @@ export function PartyTvOverlay() {
                     aria-valuemin={0}
                     aria-valuemax={Math.round(duration)}
                     aria-valuenow={Math.round(currentTime)}
+                    aria-valuetext={`${formatDuration(currentTime)} of ${formatDuration(duration)}`}
                     onClick={handleProgressBarSeek}
                     onKeyDown={handleProgressBarKeyDown}
                     title={duration > 0 ? 'Click to seek' : undefined}
-                    className={`group py-1.5 ${duration > 0 ? 'cursor-pointer' : ''}`}
+                    className={`group rounded-full py-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${duration > 0 ? 'cursor-pointer' : ''}`}
                   >
                     <div className="h-2.5 w-full overflow-hidden rounded-full bg-white/12 ring-1 ring-white/[0.06] transition-all group-hover:h-3 group-hover:bg-white/20">
                       <div
@@ -748,7 +749,7 @@ export function PartyTvOverlay() {
                 </div>
 
                 {/* Live Spectrum Visualizer fed via IPC */}
-                <div className="glass-panel overflow-hidden rounded-3xl px-5 py-4 shadow-2xl">
+                <div className="overflow-hidden rounded-3xl border border-white/[0.1] bg-surface2 px-5 py-4 shadow-2xl">
                   <SpectrumVisualizer
                     height={124}
                     barCount={72}
@@ -872,7 +873,7 @@ export function PartyTvOverlay() {
                       <button
                         type="button"
                         onClick={handleResumeLyricSync}
-                        className="absolute bottom-6 left-1/2 z-10 -translate-x-1/2 inline-flex items-center gap-2 rounded-full border border-accentGlow/45 bg-accent/95 px-4 py-2 text-xs font-bold text-white shadow-glow backdrop-blur-md transition hover:brightness-110"
+                        className="absolute bottom-6 left-1/2 z-10 -translate-x-1/2 inline-flex items-center gap-2 rounded-full border border-accentGlow/45 bg-accent/95 px-4 py-2 text-xs font-bold text-white shadow-glow transition hover:brightness-110"
                       >
                         <Sparkles className="h-3.5 w-3.5" />
                         <span>Sync to Playback</span>
@@ -924,9 +925,17 @@ export function PartyTvOverlay() {
                 )}
 
                 <div
+                  role="slider"
+                  tabIndex={duration > 0 ? 0 : -1}
+                  aria-label="Seek playback position"
+                  aria-valuemin={0}
+                  aria-valuemax={Math.round(duration)}
+                  aria-valuenow={Math.round(currentTime)}
+                  aria-valuetext={`${formatDuration(currentTime)} of ${formatDuration(duration)}`}
                   onClick={handleProgressBarSeek}
+                  onKeyDown={handleProgressBarKeyDown}
                   title={duration > 0 ? 'Click to seek' : undefined}
-                  className={`group shrink-0 py-1 ${duration > 0 ? 'cursor-pointer' : ''}`}
+                  className={`group shrink-0 rounded-full py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${duration > 0 ? 'cursor-pointer' : ''}`}
                 >
                   <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/12 transition-all group-hover:h-2.5">
                     <div
@@ -945,7 +954,7 @@ export function PartyTvOverlay() {
               isChromeIdle ? 'opacity-0 pointer-events-none' : 'opacity-100'
             }`}
           >
-            <div className="inline-flex items-center gap-2 rounded-2xl border border-white/12 bg-black/55 p-1.5 backdrop-blur-md">
+            <div className="inline-flex items-center gap-2 rounded-2xl border border-white/12 bg-surface2/95 p-1.5">
               <button
                 type="button"
                 tabIndex={isChromeIdle ? -1 : 0}
@@ -983,7 +992,7 @@ export function PartyTvOverlay() {
 
         {/* Right Column: Scan to Join QR Card + Flattened 10-Foot Up Next List */}
         <aside className="flex w-full shrink-0 flex-col gap-5 lg:w-[360px] xl:w-[400px]">
-          <div className="glass-elevated flex flex-col items-center rounded-3xl p-5 text-center">
+          <div className="flex flex-col items-center rounded-3xl border border-white/[0.1] bg-surface2 p-5 text-center">
             <div className="flex w-full items-center justify-between">
               <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.16em] text-accentGlow">
                 <QrCode className="h-4 w-4" />
@@ -1028,7 +1037,7 @@ export function PartyTvOverlay() {
             )}
           </div>
 
-          <div className="glass-elevated flex min-h-0 flex-1 flex-col overflow-hidden rounded-3xl p-5">
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-3xl border border-white/[0.1] bg-surface2 p-5">
             <div className="mb-3 flex items-center justify-between border-b border-white/[0.08] pb-3">
               <h2 className="text-xs font-bold uppercase tracking-[0.16em] text-slate-200">
                 Up Next

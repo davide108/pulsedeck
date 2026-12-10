@@ -1,17 +1,24 @@
 import { create } from 'zustand'
 import { usePlayerStore } from '@/store/usePlayerStore'
-import type {
-  AutoDjScope,
-  FolderRecord,
-  LibraryFacets,
-  LibraryView,
-  PlaylistRecord,
-  ScanProgressEvent,
-  SmartViewId,
-  TrackMetadataUpdateInput,
-  TrackQueryFilter,
-  TrackRecord,
-  TrackTechnicalInfo
+import {
+  DEFAULT_TRACK_TABLE_COLUMNS,
+  type AutoDjScope,
+  type DjPanelTab,
+  type FolderRecord,
+  type LibraryFacets,
+  type LibraryView,
+  type ListenDrawerTab,
+  type PlaylistRecord,
+  type ScanProgressEvent,
+  type SettingsTabId,
+  type SmartViewId,
+  type TrackMetadataUpdateInput,
+  type TrackQueryFilter,
+  type TrackRecord,
+  type TrackTableColumnId,
+  type TrackTableColumnsConfig,
+  type TrackTechnicalInfo,
+  type WorkspaceMode
 } from '@shared/types'
 
 const DEFAULT_FACETS: LibraryFacets = {
@@ -35,6 +42,50 @@ const DEFAULT_FILTER: TrackQueryFilter = {
   sortDir: 'asc'
 }
 
+const TABLE_COLUMNS_STORAGE_KEY = 'pulsedeck.trackTableColumns.v1'
+
+function loadStoredTableColumns(): TrackTableColumnsConfig {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) {
+      return { ...DEFAULT_TRACK_TABLE_COLUMNS }
+    }
+    const raw = window.localStorage.getItem(TABLE_COLUMNS_STORAGE_KEY)
+    if (!raw) return { ...DEFAULT_TRACK_TABLE_COLUMNS }
+    const parsed = JSON.parse(raw) as Partial<Record<TrackTableColumnId, unknown>>
+    return {
+      album: typeof parsed.album === 'boolean' ? parsed.album : true,
+      genre: typeof parsed.genre === 'boolean' ? parsed.genre : true,
+      bpm: typeof parsed.bpm === 'boolean' ? parsed.bpm : true,
+      key: typeof parsed.key === 'boolean' ? parsed.key : true,
+      energy: typeof parsed.energy === 'boolean' ? parsed.energy : true,
+      liked: typeof parsed.liked === 'boolean' ? parsed.liked : true,
+      duration: typeof parsed.duration === 'boolean' ? parsed.duration : true
+    }
+  } catch {
+    return { ...DEFAULT_TRACK_TABLE_COLUMNS }
+  }
+}
+
+function saveStoredTableColumns(cols: TrackTableColumnsConfig): void {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.setItem(TABLE_COLUMNS_STORAGE_KEY, JSON.stringify(cols))
+    }
+  } catch {
+    // Ignore storage write failures (e.g. restricted webview contexts)
+  }
+}
+
+function isListenLibraryView(view: LibraryView): boolean {
+  return (
+    view === 'tracks' ||
+    view === 'albums' ||
+    view === 'artists' ||
+    view === 'playlist' ||
+    view === 'smart'
+  )
+}
+
 export interface AlbumSelection {
   album: string
   artist: string
@@ -42,6 +93,15 @@ export interface AlbumSelection {
 
 interface LibraryState {
   activeView: LibraryView
+  workspaceMode: WorkspaceMode
+  lastListenView: LibraryView
+  djPanelTab: DjPanelTab
+  listenDrawerOpen: boolean
+  listenDrawerTab: ListenDrawerTab
+  inspectedTrackId: number | null
+  commandPaletteOpen: boolean
+  activeSettingsTab: SettingsTabId
+  visibleTableColumns: TrackTableColumnsConfig
   activeSmartView: SmartViewId
   selectedPlaylistId: number | null
   selectedAlbum: AlbumSelection | null
@@ -50,6 +110,7 @@ interface LibraryState {
   folders: FolderRecord[]
   tracks: TrackRecord[]
   allTracks: TrackRecord[]
+  crateTracks: TrackRecord[]
   facets: LibraryFacets
   playlists: PlaylistRecord[]
   scanProgress: Record<number, ScanProgressEvent>
@@ -62,12 +123,25 @@ interface LibraryState {
   init: () => Promise<() => void>
   refreshAll: () => Promise<void>
   refreshTracks: () => Promise<void>
+  loadCrateTracks: (playlistId: number | null) => Promise<void>
   getScopedCandidates: (scope: AutoDjScope) => Promise<TrackRecord[]>
 
   setView: (
     view: LibraryView,
     options?: { smartView?: SmartViewId; playlistId?: number | null }
   ) => void
+  setWorkspaceMode: (mode: WorkspaceMode) => void
+  setDjPanelTab: (tab: DjPanelTab) => void
+  setListenDrawerOpen: (open: boolean) => void
+  toggleListenDrawer: () => void
+  setListenDrawerTab: (tab: ListenDrawerTab) => void
+  setInspectedTrackId: (trackId: number | null) => void
+  setCommandPaletteOpen: (open: boolean) => void
+  toggleCommandPalette: () => void
+  setActiveSettingsTab: (tab: SettingsTabId) => void
+  openSettingsTab: (tab: SettingsTabId) => void
+  toggleTableColumn: (column: TrackTableColumnId) => void
+  resetTableColumns: () => void
   setFilter: (partial: Partial<TrackQueryFilter>) => void
   resetFilter: () => void
   toggleSort: (column: NonNullable<TrackQueryFilter['sortBy']>) => void
@@ -108,6 +182,7 @@ interface LibraryState {
 let searchDebounceTimer: ReturnType<typeof setTimeout> | null = null
 let tracksChangedDebounceTimer: ReturnType<typeof setTimeout> | null = null
 let queryRequestToken = 0
+let crateQueryRequestToken = 0
 
 function buildEffectiveFilter(state: {
   activeView: LibraryView
@@ -170,7 +245,8 @@ export const useLibraryStore = create<LibraryState>((set, get) => {
       set((state) => ({
         editingTrack: state.editingTrack?.id === updated.id ? updated : state.editingTrack,
         tracks: state.tracks.map((t) => (t.id === updated.id ? updated : t)),
-        allTracks: state.allTracks.map((t) => (t.id === updated.id ? updated : t))
+        allTracks: state.allTracks.map((t) => (t.id === updated.id ? updated : t)),
+        crateTracks: state.crateTracks.map((t) => (t.id === updated.id ? updated : t))
       }))
       usePlayerStore.getState().refreshActiveTrack(updated)
       await get().refreshAll()
@@ -183,6 +259,15 @@ export const useLibraryStore = create<LibraryState>((set, get) => {
 
   return {
   activeView: 'tracks',
+  workspaceMode: 'listen',
+  lastListenView: 'tracks',
+  djPanelTab: 'queue',
+  listenDrawerOpen: true,
+  listenDrawerTab: 'now-playing',
+  inspectedTrackId: null,
+  commandPaletteOpen: false,
+  activeSettingsTab: 'appearance',
+  visibleTableColumns: loadStoredTableColumns(),
   activeSmartView: 'all',
   selectedPlaylistId: null,
   selectedAlbum: null,
@@ -191,6 +276,7 @@ export const useLibraryStore = create<LibraryState>((set, get) => {
   folders: [],
   tracks: [],
   allTracks: [],
+  crateTracks: [],
   facets: { ...DEFAULT_FACETS },
   playlists: [],
   scanProgress: {},
@@ -261,17 +347,21 @@ export const useLibraryStore = create<LibraryState>((set, get) => {
           window.api.tracks.query({ includeMissing: false })
         ])
         set({ folders, playlists, facets, tracks, allTracks: tracks })
-        return
+      } else {
+        const [folders, playlists, facets, tracks, allTracks] = await Promise.all([
+          window.api.folders.list(),
+          window.api.playlists.list(),
+          window.api.tracks.getFacets(),
+          window.api.tracks.query(effectiveFilter),
+          window.api.tracks.query({ includeMissing: false })
+        ])
+        set({ folders, playlists, facets, tracks, allTracks })
       }
 
-      const [folders, playlists, facets, tracks, allTracks] = await Promise.all([
-        window.api.folders.list(),
-        window.api.playlists.list(),
-        window.api.tracks.getFacets(),
-        window.api.tracks.query(effectiveFilter),
-        window.api.tracks.query({ includeMissing: false })
-      ])
-      set({ folders, playlists, facets, tracks, allTracks })
+      const { workspaceMode, selectedPlaylistId } = get()
+      if (workspaceMode === 'crate' && selectedPlaylistId !== null) {
+        await get().loadCrateTracks(selectedPlaylistId)
+      }
     } catch (err) {
       set({
         errorMessage: err instanceof Error ? err.message : 'Failed to load music library'
@@ -293,6 +383,26 @@ export const useLibraryStore = create<LibraryState>((set, get) => {
         set({
           isLoadingTracks: false,
           errorMessage: err instanceof Error ? err.message : 'Failed to query tracks'
+        })
+      }
+    }
+  },
+
+  loadCrateTracks: async (playlistId) => {
+    const token = ++crateQueryRequestToken
+    if (playlistId === null) {
+      set({ crateTracks: [] })
+      return
+    }
+    try {
+      const tracks = await window.api.tracks.query({ playlistId, includeMissing: false })
+      if (token === crateQueryRequestToken) {
+        set({ crateTracks: tracks })
+      }
+    } catch (err) {
+      if (token === crateQueryRequestToken) {
+        set({
+          errorMessage: err instanceof Error ? err.message : 'Failed to load crate tracks'
         })
       }
     }
@@ -323,8 +433,19 @@ export const useLibraryStore = create<LibraryState>((set, get) => {
       const shouldResetSort =
         (view === 'playlist' || view === 'smart') && state.activeView !== view
 
+      let nextMode = state.workspaceMode
+      if (isListenLibraryView(view)) {
+        nextMode = 'listen'
+      } else if (view === 'folders') {
+        nextMode = 'crate'
+      } else if (view === 'autodj') {
+        nextMode = state.workspaceMode === 'party' ? 'party' : 'dj'
+      }
+
       return {
         activeView: view,
+        workspaceMode: nextMode,
+        lastListenView: isListenLibraryView(view) ? view : state.lastListenView,
         activeSmartView: nextSmart,
         selectedPlaylistId: nextPlaylist,
         selectedAlbum: view === 'albums' ? state.selectedAlbum : null,
@@ -335,6 +456,83 @@ export const useLibraryStore = create<LibraryState>((set, get) => {
     if (view !== 'folders' && view !== 'autodj' && view !== 'settings') {
       void get().refreshTracks()
     }
+  },
+
+  setWorkspaceMode: (mode) => {
+    usePlayerStore.getState().setNowPlayingOpen(false)
+    if (mode === 'listen') {
+      set((state) => {
+        const target = isListenLibraryView(state.lastListenView) ? state.lastListenView : 'tracks'
+        const shouldResetSort =
+          (target === 'playlist' || target === 'smart') && state.activeView !== target
+        return {
+          workspaceMode: 'listen',
+          activeView: target,
+          lastListenView: target,
+          selectedAlbum: target === 'albums' ? state.selectedAlbum : null,
+          selectedArtist: target === 'artists' ? state.selectedArtist : null,
+          filter: shouldResetSort ? { ...state.filter, sortBy: undefined } : state.filter
+        }
+      })
+      void get().refreshTracks()
+      return
+    }
+    if (mode === 'crate') {
+      set({
+        workspaceMode: 'crate',
+        activeView: 'folders',
+        selectedAlbum: null,
+        selectedArtist: null
+      })
+      return
+    }
+    if (mode === 'dj') {
+      set((state) => ({
+        workspaceMode: 'dj',
+        activeView: 'autodj',
+        djPanelTab: state.djPanelTab === 'party' ? 'queue' : state.djPanelTab,
+        selectedAlbum: null,
+        selectedArtist: null
+      }))
+      return
+    }
+    set({
+      workspaceMode: 'party',
+      activeView: 'autodj',
+      djPanelTab: 'party',
+      selectedAlbum: null,
+      selectedArtist: null
+    })
+  },
+
+  setDjPanelTab: (tab) => set({ djPanelTab: tab }),
+  setListenDrawerOpen: (open) => set({ listenDrawerOpen: open }),
+  toggleListenDrawer: () => set((state) => ({ listenDrawerOpen: !state.listenDrawerOpen })),
+  setListenDrawerTab: (tab) => set({ listenDrawerTab: tab }),
+  setInspectedTrackId: (trackId) => set({ inspectedTrackId: trackId }),
+
+  setCommandPaletteOpen: (open) => set({ commandPaletteOpen: open }),
+  toggleCommandPalette: () => set((state) => ({ commandPaletteOpen: !state.commandPaletteOpen })),
+  setActiveSettingsTab: (tab) => set({ activeSettingsTab: tab }),
+  openSettingsTab: (tab) => {
+    usePlayerStore.getState().setNowPlayingOpen(false)
+    set({ activeSettingsTab: tab })
+    get().setView('settings')
+  },
+  toggleTableColumn: (column) => {
+    set((state) => {
+      const next: TrackTableColumnsConfig = {
+        ...state.visibleTableColumns,
+        [column]: !state.visibleTableColumns[column]
+      }
+      saveStoredTableColumns(next)
+      return { visibleTableColumns: next }
+    })
+  },
+  resetTableColumns: () => {
+    const next = { ...DEFAULT_TRACK_TABLE_COLUMNS }
+    saveStoredTableColumns(next)
+    set({ visibleTableColumns: next })
   },
 
   setFilter: (partial) => {
@@ -477,9 +675,13 @@ export const useLibraryStore = create<LibraryState>((set, get) => {
       const state = get()
       const wasSelected = state.selectedPlaylistId === playlistId
       const playlists = await window.api.playlists.list()
+      if (wasSelected) {
+        crateQueryRequestToken++
+      }
       set({
         playlists,
         selectedPlaylistId: wasSelected ? null : state.selectedPlaylistId,
+        crateTracks: wasSelected ? [] : state.crateTracks,
         activeView: wasSelected && state.activeView === 'playlist' ? 'tracks' : state.activeView
       })
       if (wasSelected) {
@@ -498,6 +700,9 @@ export const useLibraryStore = create<LibraryState>((set, get) => {
       if (get().activeView === 'playlist' && get().selectedPlaylistId === playlistId) {
         await get().refreshTracks()
       }
+      if (get().selectedPlaylistId === playlistId) {
+        await get().loadCrateTracks(playlistId)
+      }
     } catch (err) {
       set({ errorMessage: err instanceof Error ? err.message : 'Failed to add track to playlist' })
     }
@@ -511,6 +716,9 @@ export const useLibraryStore = create<LibraryState>((set, get) => {
       if (get().activeView === 'playlist' && get().selectedPlaylistId === playlistId) {
         await get().refreshTracks()
       }
+      if (get().selectedPlaylistId === playlistId) {
+        await get().loadCrateTracks(playlistId)
+      }
     } catch (err) {
       set({
         errorMessage: err instanceof Error ? err.message : 'Failed to remove track from playlist'
@@ -523,6 +731,9 @@ export const useLibraryStore = create<LibraryState>((set, get) => {
       await window.api.playlists.reorderTracks(playlistId, orderedTrackIds)
       if (get().activeView === 'playlist' && get().selectedPlaylistId === playlistId) {
         await get().refreshTracks()
+      }
+      if (get().selectedPlaylistId === playlistId) {
+        await get().loadCrateTracks(playlistId)
       }
     } catch (err) {
       set({ errorMessage: err instanceof Error ? err.message : 'Failed to reorder playlist' })
@@ -572,12 +783,14 @@ export const useLibraryStore = create<LibraryState>((set, get) => {
     const prevState = get()
     const prevTracks = prevState.tracks
     const prevAllTracks = prevState.allTracks
+    const prevCrateTracks = prevState.crateTracks
     const prevEditingTrack = prevState.editingTrack
     const prevFacets = prevState.facets
     const playerActiveTrack = usePlayerStore.getState().activeTrack
     const existing =
       prevTracks.find((t) => t.id === trackId) ??
       prevAllTracks.find((t) => t.id === trackId) ??
+      prevCrateTracks.find((t) => t.id === trackId) ??
       (prevEditingTrack?.id === trackId ? prevEditingTrack : undefined) ??
       (playerActiveTrack?.id === trackId ? playerActiveTrack : undefined)
 
@@ -601,6 +814,7 @@ export const useLibraryStore = create<LibraryState>((set, get) => {
       return {
         tracks: nextTracks,
         allTracks: state.allTracks.map(applyLikePatch),
+        crateTracks: state.crateTracks.map(applyLikePatch),
         editingTrack:
           state.editingTrack?.id === trackId
             ? applyLikePatch(state.editingTrack)
@@ -634,6 +848,7 @@ export const useLibraryStore = create<LibraryState>((set, get) => {
           return {
             tracks: nextTracks,
             allTracks: state.allTracks.map((t) => (t.id === updated.id ? listUpdated : t)),
+            crateTracks: state.crateTracks.map((t) => (t.id === updated.id ? listUpdated : t)),
             editingTrack: state.editingTrack?.id === updated.id ? updated : state.editingTrack
           }
         })
@@ -654,6 +869,7 @@ export const useLibraryStore = create<LibraryState>((set, get) => {
         set({
           tracks: prevTracks,
           allTracks: prevAllTracks,
+          crateTracks: prevCrateTracks,
           editingTrack: prevEditingTrack,
           facets: prevFacets,
           errorMessage: err instanceof Error ? err.message : 'Failed to toggle liked status'

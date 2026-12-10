@@ -1,5 +1,8 @@
 import type {
   AppSettings,
+  DesktopDownloadInput,
+  DesktopDownloadJob,
+  DesktopExternalSearchResult,
   FolderRecord,
   HotCueIndex,
   LibraryFacets,
@@ -106,6 +109,14 @@ export const IPC_CHANNELS = {
   SYNC_START_PLAYLIST: 'sync:start-playlist',
   SYNC_STOP: 'sync:stop',
 
+  DOWNLOADS_SEARCH_ONLINE: 'downloads:search-online',
+  DOWNLOADS_START: 'downloads:start',
+  DOWNLOADS_CANCEL: 'downloads:cancel',
+  DOWNLOADS_CLEAR_FINISHED: 'downloads:clear-finished',
+  DOWNLOADS_GET_JOBS: 'downloads:get-jobs',
+  DOWNLOADS_PICK_FOLDER: 'downloads:pick-folder',
+  DOWNLOADS_GET_DEFAULT_FOLDER: 'downloads:get-default-folder',
+
   EVENT_SCAN_PROGRESS: 'library:scanProgress',
   EVENT_TRACKS_CHANGED: 'library:tracksChanged',
   EVENT_MEDIA_COMMAND: 'media:command',
@@ -116,7 +127,8 @@ export const IPC_CHANNELS = {
   EVENT_PARTY_PLAYBACK: 'event:party-playback',
   EVENT_PARTY_SPECTRUM: 'event:party-spectrum',
   EVENT_PARTY_TV_COMMAND: 'event:party-tv-command',
-  EVENT_SYNC_STATE: 'event:sync-state'
+  EVENT_SYNC_STATE: 'event:sync-state',
+  EVENT_DOWNLOAD_JOBS: 'event:download-jobs'
 } as const
 
 export type IpcChannel = (typeof IPC_CHANNELS)[keyof typeof IPC_CHANNELS]
@@ -212,6 +224,15 @@ export interface IpcApi {
     startPlaylist: (source: PlaylistSyncSource) => Promise<PlaylistSyncSessionState>
     stop: () => Promise<PlaylistSyncSessionState>
   }
+  downloads: {
+    searchOnline: (query: string) => Promise<DesktopExternalSearchResult>
+    start: (input: DesktopDownloadInput) => Promise<DesktopDownloadJob>
+    cancel: (jobId: string) => Promise<DesktopDownloadJob[]>
+    clearFinished: () => Promise<DesktopDownloadJob[]>
+    getJobs: () => Promise<DesktopDownloadJob[]>
+    pickFolder: () => Promise<string | null>
+    getDefaultFolder: () => Promise<string>
+  }
   events: {
     onScanProgress: (callback: (event: ScanProgressEvent) => void) => () => void
     onTracksChanged: (callback: () => void) => () => void
@@ -224,5 +245,6 @@ export interface IpcApi {
     onPartySpectrum: (callback: (bins: number[]) => void) => () => void
     onPartyTvCommand: (callback: (command: PartyTvCommand) => void) => () => void
     onSyncState: (callback: (state: PlaylistSyncSessionState) => void) => () => void
+    onDownloadJobs: (callback: (jobs: DesktopDownloadJob[]) => void) => () => void
   }
 }

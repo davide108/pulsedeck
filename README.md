@@ -2,9 +2,9 @@
 
 # PulseDeck
 
-A sleek, dark-first desktop music player for **Windows**, **macOS**, and **Linux** with local library indexing, background DSP audio analysis, synced lyrics, a built-in metadata editor, automatic GitHub updates, an optional Dual-Deck Auto-Mix DJ engine, and **LAN Party Mode** for live guest song requests & voting.
+A sleek, **Layered Studio Slate** desktop music player and DJ instrument for **Windows**, **macOS**, and **Linux** featuring a **4-mode adaptive workspace** (`Listen`, `Crate`, `DJ Booth`, `Party Hub`), a **Global Command Palette (`Ctrl+K`)**, automatic desktop search & link downloads, background DSP audio analysis, synced lyrics, a built-in metadata editor, automatic GitHub updates, an optional Dual-Deck Auto-Mix DJ engine, and **LAN Party Mode** for live guest song requests & voting.
 
-![PulseDeck Music Library](docs/screenshots/library.png)
+![PulseDeck 2.0 Listen Workspace & Docked Lyrics Drawer](docs/screenshots/library.png)
 
 ---
 
@@ -12,16 +12,19 @@ A sleek, dark-first desktop music player for **Windows**, **macOS**, and **Linux
 
 <table>
   <tr>
-    <td><strong>DJ Booth: Dual-Deck Controls, Drag &amp; Drop &amp; Library Browser</strong><br/><img src="docs/screenshots/dual-deck.png" alt="PulseDeck DJ Booth" /></td>
-    <td><strong>Party Mode: Host QR, PIN, Tool Status &amp; Request Inbox</strong><br/><img src="docs/screenshots/party-mode.png" alt="PulseDeck Party Mode Host" /></td>
+    <td><strong>Crate Prep: Camelot Wheel, Harmonic Sequencer &amp; Inline Track Inspector</strong><br/><img src="docs/screenshots/crate.png" alt="PulseDeck 2.0 Crate Prep Workspace" /></td>
+    <td><strong>DJ Booth 2.0: Stacked Waveforms, SVG Rotary Knobs &amp; Auto-Mix</strong><br/><img src="docs/screenshots/dual-deck.png" alt="PulseDeck 2.0 DJ Booth" /></td>
   </tr>
   <tr>
-    <td><strong>Synced Lyrics &amp; Now Playing</strong><br/><img src="docs/screenshots/lyrics.png" alt="PulseDeck Synced Lyrics" /></td>
+    <td><strong>Party Hub: LAN Crowd DJ Console &amp; Live TV Monitor</strong><br/><img src="docs/screenshots/party-mode.png" alt="PulseDeck 2.0 Party Hub" /></td>
     <td><strong>Party TV Window &amp; Karaoke Lyrics</strong><br/><img src="docs/screenshots/party-tv.png" alt="PulseDeck Party TV Window" /></td>
   </tr>
   <tr>
-    <td><strong>Settings &amp; Automatic GitHub Updates</strong><br/><img src="docs/screenshots/settings.png" alt="PulseDeck Settings and Software Updates" /></td>
+    <td><strong>Settings 2.0: Font Sizes, Deck Colors, Downloads &amp; Auto-Updates</strong><br/><img src="docs/screenshots/settings.png" alt="PulseDeck 2.0 Settings" /></td>
     <td align="center"><strong>Party Mode: Mobile Guest Web App (No Install)</strong><br/><img src="docs/screenshots/party-guest.png" alt="PulseDeck Party Mode Guest Web App" width="240" /></td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center"><strong>Global Command Palette (<code>Ctrl+K</code>) &amp; Online Catalog Search</strong><br/><img src="docs/screenshots/command-palette.png" alt="PulseDeck 2.0 Global Command Palette" width="760" /></td>
   </tr>
 </table>
 
@@ -32,66 +35,61 @@ A sleek, dark-first desktop music player for **Windows**, **macOS**, and **Linux
 Download the latest installers from the [**Releases**](https://github.com/davide108/pulsedeck/releases/latest) page:
 
 ### Windows (10 / 11 x64)
-- **`PulseDeck-Setup-1.8.0.exe`** — Standard Windows installer (Start Menu & Desktop shortcuts, uninstaller, and automatic in-app updates)
-- **`PulseDeck-1.8.0-portable.exe`** — Portable executable (runs directly without installation)
+- **`PulseDeck-Setup-2.0.0.exe`** — Standard Windows installer (Start Menu & Desktop shortcuts, uninstaller, and automatic in-app updates)
+- **`PulseDeck-2.0.0-portable.exe`** — Portable executable (runs directly without installation)
 
 > **Windows SmartScreen Note:** Because PulseDeck is currently unsigned, Windows may display *"Windows protected your PC"* on first launch. Click **More info** → **Run anyway** to proceed.
 
 ### macOS (Apple Silicon & Intel)
-- **`PulseDeck-1.8.0-mac-arm64.dmg`** — For Apple Silicon Macs (M1 / M2 / M3 / M4)
-- **`PulseDeck-1.8.0-mac-x64.dmg`** — For Intel Macs
+- **`PulseDeck-2.0.0-mac-arm64.dmg`** — For Apple Silicon Macs (M1 / M2 / M3 / M4)
+- **`PulseDeck-2.0.0-mac-x64.dmg`** — For Intel Macs
 
 > **macOS Gatekeeper Note:** Because builds are currently unsigned/notarized, macOS may warn that the app cannot be verified on first launch. Open **System Settings → Privacy & Security → Open Anyway**, or run `xattr -cr /Applications/PulseDeck.app` after dragging PulseDeck into Applications.
 
 ### Linux (x64 — Ubuntu, Debian, Fedora, Arch, Mint, openSUSE)
-- **`PulseDeck-1.8.0-linux-x86_64.AppImage`** (`.AppImage`) — Universal runnable for all major Linux distros with **automatic in-app updates** (`chmod +x PulseDeck-1.8.0-linux-x86_64.AppImage && ./PulseDeck-1.8.0-linux-x86_64.AppImage`; on Ubuntu 24.04+, install `libfuse2t64` / `libfuse2` if needed)
-- **`PulseDeck-1.8.0-linux-amd64.deb`** (`.deb`) — Ubuntu, Debian, Linux Mint, Pop!_OS with **automatic in-app updates** (`sudo apt install ./PulseDeck-1.8.0-linux-*.deb`)
-- **`PulseDeck-1.8.0-linux-x86_64.rpm`** (`.rpm`) — Fedora, RHEL, Nobara, openSUSE with **automatic in-app updates** (`sudo dnf install ./PulseDeck-1.8.0-linux-*.rpm`)
+- **`PulseDeck-2.0.0-linux-x86_64.AppImage`** (`.AppImage`) — Universal runnable for all major Linux distros with **automatic in-app updates** (`chmod +x PulseDeck-2.0.0-linux-x86_64.AppImage && ./PulseDeck-2.0.0-linux-x86_64.AppImage`; on Ubuntu 24.04+, install `libfuse2t64` / `libfuse2` if needed)
+- **`PulseDeck-2.0.0-linux-amd64.deb`** (`.deb`) — Ubuntu, Debian, Linux Mint, Pop!_OS with **automatic in-app updates** (`sudo apt install ./PulseDeck-2.0.0-linux-*.deb`)
+- **`PulseDeck-2.0.0-linux-x86_64.rpm`** (`.rpm`) — Fedora, RHEL, Nobara, openSUSE with **automatic in-app updates** (`sudo dnf install ./PulseDeck-2.0.0-linux-*.rpm`)
 
 ---
 
 ## Features
 
-### Music Library & Playback
+### 4-Mode Adaptive Workspace & Global Command Palette (`Ctrl+K`)
+- **`Listen` | `Crate` | `DJ Booth` | `Party Hub`:** Switch effortlessly between relaxed everyday playback, harmonic DJ prep, live dual-deck mixing, and LAN Party hosting from the adaptive title bar.
+- **Global Command Palette (`Ctrl+K` / `⌘+K`):** Jump to tracks, switch workspace modes, load Deck A/B, enqueue tracks, search/download online catalog results, toggle Auto-Mix, adjust font size presets, or inspect tags from anywhere in the app.
+- **Listen Workspace & Docked Right Drawer:** Click the active track in the Player Bar or toggle the right drawer (`L`) for large cover art, metadata chips, embedded synced **LRCLIB** lyrics, and the **Up Next** queue—right alongside your library without leaving what you're browsing.
+
+### Music Library, Online Search & Direct Link Downloads
 - **Normal Playback by Default:** Plays tracks sequentially one after another with **Previous**, **Play/Pause**, **Next**, **Shuffle** (`S`), and **Repeat** (`R` — Off, Repeat All, Repeat One).
-- **Watched Folders & File Watching:** Add, toggle, or rescan local music folders with automatic live updates when files are added, modified, or removed.
-- **Wide Format Support:** Supports `.mp3`, `.flac`, `.wav`, `.ogg`, `.m4a`, `.aac`, and `.opus` with clean filename fallback parsing (`Artist - Title`) when tags are missing.
+- **Automatic Online Search & Spotify / YouTube Link Downloads:** Type a song or artist in the library search bar to browse local matches alongside live online catalog results, or paste a **Spotify** or **YouTube / YouTube Music** track link directly into the search bar to download permanently into your configured **Download Folder** (`Settings → Library & DSP Analyzer`, defaulting to `<Music>/PulseDeck Downloads`)—automatically watched, indexed, and DSP-analyzed (`yt-dlp`, `ffmpeg`, and `spotdl` supported).
+- **Watched Folders & Wide Format Support:** Add, toggle, or rescan local music folders with live file-watcher updates across `.mp3`, `.flac`, `.wav`, `.ogg`, `.m4a`, `.aac`, and `.opus` files, with clean filename fallback parsing (`Artist - Title`) when tags are missing.
 - **Instant Search & Smart Views:** Fast SQLite-backed filtering by Track, Artist, Album, Genre, BPM range, Camelot Key, and Source Folder, plus custom Playlists and Smart Views (*Liked Songs*, *Recently Added*, *Most Played*, *High Energy*).
-- **Liked Songs (`H`):** Click the Heart button (`♥`) on any track row, the Player Bar, Now Playing overlay, Mini-Player, or right-click menu—or press `H` while playing—to save favorites to the dedicated **Liked Songs** tab and mix directly from them using the **`Liked`** Auto-Mix source scope.
-- **Wi-Fi Playlist Sync (Send to Mobile):** Click **Send to Mobile** on any custom Playlist or **Liked Songs** to spin up a local QR + 4-digit PIN transfer server (`http://<lan-ip>:4546`) for **PulseDeck Mobile**—matching songs already on your phone, streaming missing audio files and cover artwork over Wi-Fi, and showing live transfer progress.
-- **Multi-Artist Support:** Comma-separated artist tags (e.g. `Artist A, Artist B`) and multi-value audio tags are automatically split and merged case-insensitively in the **Artists** view (while preserving exceptions like `Tyler, The Creator` and `Earth, Wind & Fire`), and also inform Auto-Mix anti-repeat scoring and primary-artist lyrics fallback.
+- **Liked Songs (`H`):** Click the Heart button (`♥`) on any track row, the Player Bar, Now Playing drawer, Mini-Player, or right-click menu—or press `H` while playing—to save favorites and mix directly from them using the **`Liked`** Auto-Mix scope.
+- **Wi-Fi Playlist Sync (Send to Mobile):** Click **Send to Mobile** on any custom Playlist, **Liked Songs**, or Crate to spin up a local QR + 4-digit PIN transfer server (`http://<lan-ip>:4546`) for **PulseDeck Mobile**—matching songs already on your phone, streaming missing audio files and cover artwork over Wi-Fi, and showing live transfer progress.
+- **Multi-Artist Support:** Comma-separated artist tags (e.g. `Artist A, Artist B`) and multi-value audio tags are automatically split and merged case-insensitively in the **Artists** view (preserving exceptions like `Tyler, The Creator` and `Earth, Wind & Fire`), and inform Auto-Mix anti-repeat scoring and primary-artist lyrics fallback.
 
-### DJ Booth, Dual-Deck Mixing & Optional Auto-Mix
-- **Sidepanel DJ Booth:** Open **DJ Booth** directly from the left sidebar to access independent **Deck A** and **Deck B**, drag and drop tracks straight onto either deck (or click **`A` / `B`**), and browse either your **Up Next (Auto-Mix)** queue, your **Whole Library**, or the live **Party** tab.
-- **Full Per-Deck DJ Controls:** Independent **Play/Pause**, **Cue / Set Cue**, **BPM Sync**, **4 / 8 / 16 Beat Loops**, **Tempo ±12%** fader with pitch nudge & reset, **3-Band EQ** with per-band **Kill** switches, bipolar **LPF/HPF Color Filter**, **Channel Volume**, interactive dual waveforms, an interactive **Crossfader** (`A` / `50/50` / `B`), and 4 switchable **Deck Color Pairings** in **Settings → Appearance & Interface** (Warm Amber + Crisp Teal default, Cobalt Blue + Coral Red, Copper Orange + Ice Steel, and Emerald + Sunset Gold).
-- **Hot Cues (1–4) & Saved Beatgrids:** Up to 4 color-coded Hot Cues per track persisted in SQLite (`1`–`4` to set/jump, `Shift + 1`–`4` or right-click to clear) plus interactive beatgrid phase nudging & markers on deck waveforms.
-- **Audio Output Device Selector & Headphone Cue (PFL):** Choose your **Main Audio Output Device** and a separate **Headphone Cue (Pre-Fade Listen)** device (e.g., USB headphones) via `setSinkId` in **Settings → Audio Output & DSP**, with per-deck **PFL** toggle buttons and an independent **Headphone Cue Volume** slider.
-- **Opt-In Harmonic Auto-Mix (`D`):** Toggle **Auto-Mix** anytime to blend tracks automatically at outro cues using BPM proximity (including half/double-time), Camelot Wheel harmony, genre/energy flow, and anti-repeat scoring with **Equal-Power**, **Bass-Swap**, or **Quick Cut** transitions.
-- **Transparent Queue & Real-Time Adaptation:** Lock, reorder, remove, reroll, or enqueue picks from your library. Manually selecting or skipping a track smoothly crossfades and re-anchors the Auto-Mix queue in the new direction.
+### Crate Prep Workspace
+- **Interactive 24-Segment Camelot Wheel:** Filter your pool by Camelot key and harmonically compatible keys (`±1`, same key, relative major/minor) paired with dual-thumb BPM range controls.
+- **Virtualized Harmonic Setlist Sequencer:** Curate playlists/crates with virtualized drag-and-drop reordering, live pairwise harmonic/BPM transition compatibility badges, and one-click **Launch in DJ Booth**.
+- **Inline Track Inspector:** Click any track to inspect and edit Title, Artist, Album, Genre, BPM, Camelot Key, Cover Artwork, ReplayGain, and Hot Cue status right inside the Crate view.
 
-### Party Mode (LAN Crowd DJ)
-- **Zero-Install Mobile Web App:** Start **Party Mode** from the DJ Booth's **Party** tab to spin up a local LAN server with a scannable **QR code** (click to enlarge) and a fresh rotating **4-digit PIN** per session.
-- **Guest Search, Requests & Upvotes (`▲`):** Guests join in any mobile browser to see **Now Playing** live progress, search your local library, paste **Spotify** or **YouTube / YouTube Music** track links, search an external catalog, track request status, and **upvote** tracks in **Up Next** so popular picks rise to the top.
-- **Host Moderation & Auto-Approve:** Review incoming requests in the **Pending** inbox (**Accept** / **Dismiss**) or toggle **Auto-Approve** to lock requests straight into **Up Next** (even when Auto-Mix is off).
-- **Multi-Monitor Party TV Window & Karaoke Lyrics:** Open **Party TV** in its own dedicated, movable window (auto-placed on a secondary display/TV when connected) displaying big album art, live spectrum visualizer, dynamic album-art theming, top 3 upvoted **Up Next** tracks, scannable QR code + PIN, synced **Karaoke Lyrics** (`L` + click-to-seek), and hover transport controls—while keeping Deck A/B and the host request inbox visible in the main window.
-- **Per-Party Session Recap:** Stopping Party Mode displays a session summary card (duration, total guests, requests played, total upvotes, top requested artist, and most-upvoted track) that can also be reopened anytime.
-- **Optional Missing-Song Downloads (`spotdl` → `yt-dlp`):** When enabled and external CLI tools (`yt-dlp`, `ffmpeg`, `spotdl`) are installed on the host, PulseDeck automatically downloads, indexes, and analyzes requested missing tracks into a temporary `Party Downloads` folder—with optional **Auto-Clean** when Party Mode stops.
-- **Built-In Guardrails:** Per-guest rate limits, PIN brute-force lockouts, duplicate-track cooldowns, strict `https:` URL allowlisting, `shell: false` subprocess execution, and instant one-click **Stop Party**.
+### DJ Booth 2.0, Dual-Deck Mixing & Optional Auto-Mix
+- **Stacked Parallel Dual Waveforms & Hardware Mixer:** View **Deck A** and **Deck B** phase-aligned waveforms stacked side-by-side at the top above a centered hardware-style mixer with **SVG Rotary EQ & Bipolar Color Filter Knobs**, stereo VU meters, channel volume faders, collapsible **Performance Pads** (**Loop 4/8/16**, **Hot Cues 1–4**, **Beatgrid Align/Nudge**), and an interactive **Crossfader** (`A` / `50/50` / `B`).
+- **4 Switchable Deck Color Pairings:** Customize Deck A/B colors in **Settings → Appearance & Theme** (Warm Amber + Crisp Teal default, Cobalt Blue + Coral Red, Copper Orange + Ice Steel, and Emerald + Sunset Gold).
+- **Audio Output Device Selector & Headphone Cue (PFL):** Choose your **Main Audio Output Device** and a separate **Headphone Cue (Pre-Fade Listen)** device (e.g., USB headphones) via `setSinkId` in **Settings → Audio Output & PFL**, with per-deck **PFL** toggles and an independent **Headphone Cue Volume** slider.
+- **Opt-In Harmonic Auto-Mix (`D`):** Toggle **Auto-Mix** anytime to blend tracks automatically at outro cues using BPM proximity (including half/double-time), Camelot Wheel harmony, genre/energy flow, and anti-repeat scoring with **Equal-Power**, **Bass-Swap**, or **Quick Cut** transitions (**Mix Next** controls surface automatically whenever Auto-Mix is active).
 
-### Synced & Static Lyrics (`L`)
-- **Automatic Lookup (Synced First):** Automatically checks local `.lrc`/`.txt` sidecars, embedded tags, and **LRCLIB**, prioritizing time-synced LRC lyrics over static text.
-- **Interactive Synced View:** Real-time line highlighting, smooth auto-scroll, click-any-line seeking, and persisted timing offset controls (`-0.5s` / `+0.5s`).
-- **Import & Custom Search:** Import `.lrc` / `.txt` files, paste or edit lyrics directly, or run a custom title/artist search.
+### Party Hub (LAN Crowd DJ & Live TV Preview)
+- **Dedicated 2-Column Host Console:** Switch to **Party Hub** for a full-screen LAN crowd DJ control room—scannable **QR code** (click to enlarge), rotating **4-digit PIN**, live connected guest count, Moderation Inbox (**Accept** / **Dismiss** / **Auto-Approve**), and an integrated live **16:9 Party TV Preview** toggleable between **Now Playing** and **Karaoke Lyrics**.
+- **Zero-Install Mobile Guest Web App:** Guests scan the QR code in any mobile browser to watch live **Now Playing** progress, search your library, paste **Spotify** or **YouTube / YouTube Music** links, search an external catalog, track request status, and **upvote (`▲`)** tracks in **Up Next**.
+- **Multi-Monitor Party TV Window & Karaoke Lyrics:** Pop out **Party TV** into its own movable window (auto-placed on a secondary display/TV when connected) with large cover art, live spectrum visualizer, dynamic album-art theming, top 3 **Up Next** picks, QR + PIN badge, synced **Karaoke Lyrics** (`L` + click-to-seek), and hover transport controls.
+- **Per-Party Session Recap & Guardrails:** View session stats anytime (guests, requests, played count, total upvotes, top artist/track), with per-guest rate limits, PIN brute-force lockouts, duplicate cooldowns, strict `https:` URL allowlisting, `shell: false` subprocess execution, optional temp auto-cleanup, and instant **Stop Party**.
 
-### Track Info & Metadata Editor (`I`)
-- Right-click any track (or click the Info icon / press `I`) to inspect container, codec, bitrate, sample rate, channels, and file details.
-- Edit **Title**, **Artist** (separate multiple artists with commas to preview and group them individually), **Album**, **Album Artist**, **Genre**, **Year**, **Track #**, **BPM**, **Musical/Camelot Key**, and **Cover Artwork**—all edits are preserved across folder rescans.
-
-### Background Audio Analysis, Visuals & Automatic Updates
-- **Non-Blocking DSP Analyzer:** Automatically computes BPM, Camelot key (`1A–12B`), ReplayGain loudness normalization, Energy score, 200-bar clickable waveforms, and intro/outro silence cues.
-- **Dynamic Glassmorphic UI:** Accent colors adapt to the active track's album art (or pick your own preset in Settings), paired with a 60fps frequency spectrum visualizer and an always-on-top **Mini-Player** mode.
-- **Low-End PC & Large-Library Performance:** Virtualized Track, Album, and Artist views, code-split lazy views, on-demand waveform peak loading, deduplicated 640px artwork caching, idle DSP worker cleanup, and a **Performance / Reduced Effects Mode** toggle in **Settings → Appearance & Interface** (replaces glass blur with solid surfaces, disables ambient glows, and caps visualizer FPS).
-- **Automatic GitHub Updates:** Open **Settings → Software Updates** (or let PulseDeck check quietly on startup) to check GitHub Releases for new versions, download with live progress, and restart to install automatically on **Windows installer** and **Linux AppImage / `.deb` / `.rpm`** builds (or jump straight to the matching direct download link for macOS and Windows portable).
+### Synced Lyrics, Metadata Editor & Studio Design System
+- **Synced & Static Lyrics (`L`):** Checks local `.lrc`/`.txt` sidecars, embedded tags, and **LRCLIB**, with real-time line highlighting, smooth auto-scroll, click-any-line seeking, timing offset controls (`-0.5s` / `+0.5s`), import, and custom search.
+- **Track Info & Metadata Editor (`I`):** Inspect audio container, codec, bitrate, sample rate, and channels; edit tags and cover artwork with edits preserved across rescans.
+- **Layered Studio Slate Design, Accessibility & Performance:** Solid surface hierarchy (`#0A0B0F` → `#171A24`) with zero stacked blur-on-blur, WCAG AA contrast, 4 safe **Font Size** presets (`Compact`, `Default`, `Comfortable`, `Large`), decluttered 2-column sticky-nav **Settings**, virtualized Track/Album/Artist/Crate views, **Reduced Effects Mode**, and automatic **GitHub Updates** on Windows installer and Linux AppImage / `.deb` / `.rpm`.
 
 ---
 
@@ -99,6 +97,7 @@ Download the latest installers from the [**Releases**](https://github.com/davide
 
 | Shortcut | Action |
 |---|---|
+| `Ctrl + K` / `⌘ + K` | Open Global Command Palette |
 | `Space` | Play / Pause |
 | `S` | Toggle Shuffle |
 | `R` | Cycle Repeat (`Off` / `Repeat All` / `Repeat One`) |
@@ -109,11 +108,11 @@ Download the latest installers from the [**Releases**](https://github.com/davide
 | `↑` / `↓` | Volume up / down (`±5%`) |
 | `1` – `4` | Set or jump to Hot Cue 1–4 on active deck |
 | `Shift + 1` – `4` | Clear Hot Cue 1–4 on active deck |
-| `L` | Toggle Lyrics view |
+| `L` | Toggle Listen Right Drawer / Lyrics view |
 | `I` | Open Track Info & Metadata Editor |
 | `F` / `Ctrl + F` / `⌘ + F` | Focus library search |
 | `Ctrl + ,` / `⌘ + ,` | Open Settings |
-| `Esc` | Close active modal / Now Playing overlay |
+| `Esc` | Close active modal / Command Palette |
 | Media Keys | OS Play/Pause, Next, Previous, Stop |
 
 ---

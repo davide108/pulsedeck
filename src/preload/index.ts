@@ -2,6 +2,8 @@ import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import { IPC_CHANNELS, type IpcApi } from '../shared/ipc'
 import type {
   AppSettings,
+  DesktopDownloadInput,
+  DesktopDownloadJob,
   HotCueIndex,
   LyricsFetchOptions,
   MediaCommand,
@@ -154,6 +156,17 @@ const api: IpcApi = {
     stop: () => ipcRenderer.invoke(IPC_CHANNELS.SYNC_STOP)
   },
 
+  downloads: {
+    searchOnline: (query: string) =>
+      ipcRenderer.invoke(IPC_CHANNELS.DOWNLOADS_SEARCH_ONLINE, query),
+    start: (input: DesktopDownloadInput) => ipcRenderer.invoke(IPC_CHANNELS.DOWNLOADS_START, input),
+    cancel: (jobId: string) => ipcRenderer.invoke(IPC_CHANNELS.DOWNLOADS_CANCEL, jobId),
+    clearFinished: () => ipcRenderer.invoke(IPC_CHANNELS.DOWNLOADS_CLEAR_FINISHED),
+    getJobs: () => ipcRenderer.invoke(IPC_CHANNELS.DOWNLOADS_GET_JOBS),
+    pickFolder: () => ipcRenderer.invoke(IPC_CHANNELS.DOWNLOADS_PICK_FOLDER),
+    getDefaultFolder: () => ipcRenderer.invoke(IPC_CHANNELS.DOWNLOADS_GET_DEFAULT_FOLDER)
+  },
+
   events: {
     onScanProgress: (callback: (event: ScanProgressEvent) => void) => {
       const listener = (_event: IpcRendererEvent, payload: ScanProgressEvent): void => {
@@ -262,6 +275,16 @@ const api: IpcApi = {
       ipcRenderer.on(IPC_CHANNELS.EVENT_SYNC_STATE, listener)
       return () => {
         ipcRenderer.removeListener(IPC_CHANNELS.EVENT_SYNC_STATE, listener)
+      }
+    },
+
+    onDownloadJobs: (callback: (jobs: DesktopDownloadJob[]) => void) => {
+      const listener = (_event: IpcRendererEvent, jobs: DesktopDownloadJob[]): void => {
+        callback(jobs)
+      }
+      ipcRenderer.on(IPC_CHANNELS.EVENT_DOWNLOAD_JOBS, listener)
+      return () => {
+        ipcRenderer.removeListener(IPC_CHANNELS.EVENT_DOWNLOAD_JOBS, listener)
       }
     }
   }

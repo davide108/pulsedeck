@@ -1,3 +1,5 @@
+import type { ExternalCatalogResult } from './externalUrl'
+
 export type AudioFormat = 'mp3' | 'flac' | 'wav' | 'ogg' | 'm4a' | 'aac' | 'opus'
 
 export type AnalysisStatus = 'pending' | 'done' | 'failed'
@@ -13,6 +15,43 @@ export type LibraryView =
   | 'smart'
   | 'autodj'
   | 'settings'
+
+export type WorkspaceMode = 'listen' | 'crate' | 'dj' | 'party'
+
+export type DjPanelTab = 'queue' | 'library' | 'party'
+
+export type ListenDrawerTab = 'now-playing' | 'queue'
+
+export type SettingsTabId =
+  | 'appearance'
+  | 'playback'
+  | 'automix'
+  | 'audio'
+  | 'library'
+  | 'party'
+  | 'updates'
+  | 'shortcuts'
+
+export type TrackTableColumnId =
+  | 'album'
+  | 'genre'
+  | 'bpm'
+  | 'key'
+  | 'energy'
+  | 'liked'
+  | 'duration'
+
+export type TrackTableColumnsConfig = Record<TrackTableColumnId, boolean>
+
+export const DEFAULT_TRACK_TABLE_COLUMNS: TrackTableColumnsConfig = {
+  album: true,
+  genre: true,
+  bpm: true,
+  key: true,
+  energy: true,
+  liked: true,
+  duration: true
+}
 
 export type RepeatMode = 'off' | 'all' | 'one'
 
@@ -379,6 +418,22 @@ export const DECK_COLOR_PRESETS: DeckColorPreset[] = [
   }
 ]
 
+export type FontSizePresetId = 'compact' | 'default' | 'comfortable' | 'large'
+
+export interface FontSizePreset {
+  id: FontSizePresetId
+  label: string
+  rootFontSizePx: number
+  scaleLabel: string
+}
+
+export const FONT_SIZE_PRESETS: FontSizePreset[] = [
+  { id: 'compact', label: 'Compact', rootFontSizePx: 15, scaleLabel: '94%' },
+  { id: 'default', label: 'Default', rootFontSizePx: 16, scaleLabel: '100%' },
+  { id: 'comfortable', label: 'Comfortable', rootFontSizePx: 17, scaleLabel: '106%' },
+  { id: 'large', label: 'Large', rootFontSizePx: 18, scaleLabel: '112%' }
+]
+
 export interface AppearanceSettings {
   dynamicThemeEnabled: boolean
   customAccentRgb: string
@@ -386,12 +441,61 @@ export interface AppearanceSettings {
   showWaveformCues: boolean
   reducedEffects: boolean
   deckColorPreset?: DeckColorPresetId
+  fontSizePreset?: FontSizePresetId
 }
 
 export interface LibrarySettings {
   autoAnalyzeEnabled: boolean
   earlySkipThresholdSec: number
   autoFetchLyrics: boolean
+  downloadFolderPath?: string
+}
+
+export type DesktopDownloadSource = 'spotify-url' | 'youtube-url' | 'catalog-search'
+
+export type DesktopDownloadStatus = 'queued' | 'downloading' | 'completed' | 'failed' | 'cancelled'
+
+export type DesktopDownloadPostAction = 'library' | 'queue-next' | 'deck-a' | 'deck-b'
+
+export interface DesktopDownloadInput {
+  source: DesktopDownloadSource
+  title: string
+  artist: string
+  album?: string | null
+  artworkUrl?: string | null
+  externalUrl?: string | null
+  postAction?: DesktopDownloadPostAction
+}
+
+export interface DesktopDownloadJob {
+  id: string
+  source: DesktopDownloadSource
+  title: string
+  artist: string
+  album: string | null
+  artworkUrl: string | null
+  externalUrl: string | null
+  postAction: DesktopDownloadPostAction
+  status: DesktopDownloadStatus
+  toolUsed: 'spotdl' | 'yt-dlp' | null
+  trackId: number | null
+  errorMessage: string | null
+  createdAt: number
+  updatedAt: number
+}
+
+export interface DesktopExternalSearchResult {
+  mode: 'link' | 'search'
+  query: string
+  link: {
+    provider: 'spotify' | 'youtube'
+    normalizedUrl: string
+    title: string
+    artist: string
+    artworkUrl: string | null
+  } | null
+  results: ExternalCatalogResult[]
+  toolsAvailable: boolean
 }
 
 export interface AccentPreset {
@@ -727,7 +831,8 @@ export const DEFAULT_APPEARANCE_SETTINGS: AppearanceSettings = {
   customAccentGlowRgb: '56 189 248',
   showWaveformCues: true,
   reducedEffects: false,
-  deckColorPreset: 'amber-teal'
+  deckColorPreset: 'amber-teal',
+  fontSizePreset: 'default'
 }
 
 export const DEFAULT_LIBRARY_SETTINGS: LibrarySettings = {

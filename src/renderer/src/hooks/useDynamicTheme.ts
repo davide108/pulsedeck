@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { extractThemeFromArtworkUrl } from '@/theme/colorExtractor'
-import { DECK_COLOR_PRESETS, DEFAULT_THEME_PALETTE } from '@shared/types'
+import { DECK_COLOR_PRESETS, DEFAULT_THEME_PALETTE, FONT_SIZE_PRESETS } from '@shared/types'
 import { usePlayerStore } from '@/store/usePlayerStore'
 import { getArtworkUrl } from '@/utils/format'
 
@@ -40,12 +40,22 @@ export function useDynamicTheme(): void {
   const deckColorPreset = usePlayerStore(
     (s) => s.appearanceSettings.deckColorPreset ?? 'amber-teal'
   )
+  const fontSizePreset = usePlayerStore(
+    (s) => s.appearanceSettings.fontSizePreset ?? 'default'
+  )
   const currentAccentRef = useRef<[number, number, number]>([99, 102, 241])
   const currentGlowRef = useRef<[number, number, number]>([56, 189, 248])
 
   useEffect(() => {
     document.documentElement.classList.toggle('reduced-effects', reducedEffects)
   }, [reducedEffects])
+
+  useEffect(() => {
+    const preset =
+      FONT_SIZE_PRESETS.find((item) => item.id === fontSizePreset) ?? FONT_SIZE_PRESETS[1]
+    document.documentElement.style.fontSize = `${preset.rootFontSizePx}px`
+    document.documentElement.dataset.fontSizePreset = preset.id
+  }, [fontSizePreset])
 
   useEffect(() => {
     const preset =

@@ -9,6 +9,7 @@ import {
   DEFAULT_AUTO_DJ_CONFIG,
   DEFAULT_LIBRARY_SETTINGS,
   DEFAULT_PARTY_SETTINGS,
+  FONT_SIZE_PRESETS,
   type AnalysisStatus,
   type AppSettings,
   type AppearanceSettings,
@@ -17,6 +18,7 @@ import {
   type AutoDjConfig,
   type DeckColorPresetId,
   type FolderRecord,
+  type FontSizePresetId,
   type HotCueIndex,
   type LibraryFacets,
   type LibrarySettings,
@@ -1517,6 +1519,14 @@ export function createRepositories(db: Database.Database) {
         DECK_COLOR_PRESETS.some((preset) => preset.id === rawDeckPreset)
           ? (rawDeckPreset as DeckColorPresetId)
           : undefined
+      const rawFontSizePreset = hasRawAppearance
+        ? (rawAppearance as Partial<AppearanceSettings>).fontSizePreset
+        : DEFAULT_APPEARANCE_SETTINGS.fontSizePreset
+      const validFontSizePreset: FontSizePresetId | undefined =
+        typeof rawFontSizePreset === 'string' &&
+        FONT_SIZE_PRESETS.some((preset) => preset.id === rawFontSizePreset)
+          ? (rawFontSizePreset as FontSizePresetId)
+          : undefined
       const appearance: AppearanceSettings = {
         dynamicThemeEnabled:
           typeof mergedAppearance.dynamicThemeEnabled === 'boolean'
@@ -1540,7 +1550,8 @@ export function createRepositories(db: Database.Database) {
           typeof mergedAppearance.reducedEffects === 'boolean'
             ? mergedAppearance.reducedEffects
             : DEFAULT_APPEARANCE_SETTINGS.reducedEffects,
-        ...(validDeckPreset ? { deckColorPreset: validDeckPreset } : {})
+        ...(validDeckPreset ? { deckColorPreset: validDeckPreset } : {}),
+        ...(validFontSizePreset ? { fontSizePreset: validFontSizePreset } : {})
       }
 
       const rawLibrary = parsed.library
@@ -1548,6 +1559,14 @@ export function createRepositories(db: Database.Database) {
         rawLibrary && typeof rawLibrary === 'object'
           ? { ...DEFAULT_LIBRARY_SETTINGS, ...(rawLibrary as Partial<LibrarySettings>) }
           : { ...DEFAULT_LIBRARY_SETTINGS }
+      const rawDownloadFolder =
+        rawLibrary && typeof rawLibrary === 'object'
+          ? (rawLibrary as Partial<LibrarySettings>).downloadFolderPath
+          : undefined
+      const validDownloadFolder =
+        typeof rawDownloadFolder === 'string' && rawDownloadFolder.trim() !== ''
+          ? rawDownloadFolder.trim()
+          : undefined
       const library: LibrarySettings = {
         autoAnalyzeEnabled:
           typeof mergedLibrary.autoAnalyzeEnabled === 'boolean'
@@ -1561,7 +1580,8 @@ export function createRepositories(db: Database.Database) {
         autoFetchLyrics:
           typeof mergedLibrary.autoFetchLyrics === 'boolean'
             ? mergedLibrary.autoFetchLyrics
-            : DEFAULT_LIBRARY_SETTINGS.autoFetchLyrics
+            : DEFAULT_LIBRARY_SETTINGS.autoFetchLyrics,
+        ...(validDownloadFolder ? { downloadFolderPath: validDownloadFolder } : {})
       }
 
       const rawParty = parsed.party

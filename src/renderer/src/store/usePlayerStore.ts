@@ -320,6 +320,10 @@ interface PlayerState {
   setDeckPlaybackRate: (deckId: DeckId, rate: number) => void
   nudgeDeckPlaybackRate: (deckId: DeckId, delta: number) => void
   syncDeckBpm: (deckId: DeckId) => void
+  launchSetlistInDjBooth: (
+    tracks: TrackRecord[],
+    options?: { playlistId?: number | null }
+  ) => Promise<void>
   setDeckCuePoint: (deckId: DeckId, sec?: number) => void
   jumpToDeckCue: (deckId: DeckId) => void
   setDeckHotCue: (
@@ -585,14 +589,19 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
     useLibraryStore.setState((state) => {
       const hasInTracks = state.tracks.some((t) => t.id === updated.id)
       const hasInAll = state.allTracks.some((t) => t.id === updated.id)
+      const hasInCrate =
+        Array.isArray(state.crateTracks) && state.crateTracks.some((t) => t.id === updated.id)
       const hasInEditing = state.editingTrack?.id === updated.id
-      if (!hasInTracks && !hasInAll && !hasInEditing) return state
+      if (!hasInTracks && !hasInAll && !hasInCrate && !hasInEditing) return state
       return {
         ...(hasInTracks
           ? { tracks: state.tracks.map((t) => (t.id === updated.id ? listUpdated : t)) }
           : {}),
         ...(hasInAll
           ? { allTracks: state.allTracks.map((t) => (t.id === updated.id ? listUpdated : t)) }
+          : {}),
+        ...(hasInCrate
+          ? { crateTracks: state.crateTracks.map((t) => (t.id === updated.id ? listUpdated : t)) }
           : {}),
         ...(hasInEditing ? { editingTrack: updated } : {})
       }
@@ -1386,6 +1395,24 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
       if (!engine) return
       engine.syncDeckBpm(deckId)
       syncTelemetryOnce()
+    },
+
+    launchSetlistInDjBooth: async (tracks, options) => {
+      const playable = tracks.filter((t) => !t.isMissing)
+      if (playable.length === 0) return
+
+      scheduler?.setPlaybackContext(playable)
+      if (options?.playlistId != null) {
+        get().updateAutoDjConfig({
+          scope: { type: 'playlist', playlistId: options.playlistId }
+        })
+      }
+
+      await get().loadTrackToDeck('A', playable[0], { autoplay: false })
+      if (playable[1]) {
+        await get().loadTrackToDeck('B', playable[1], { autoplay: false })
+      }
+      useLibraryStore.getState().setWorkspaceMode('dj')
     },
 
     setDeckCuePoint: (deckId, sec) => {

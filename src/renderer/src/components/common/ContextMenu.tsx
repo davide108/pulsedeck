@@ -60,7 +60,7 @@ export function ContextMenu({ x, y, items, onClose }: ContextMenuProps) {
     <div
       ref={menuRef}
       style={{ left: position.left, top: position.top }}
-      className="fixed z-[100] min-w-[205px] rounded-xl glass-elevated py-1.5 text-xs text-slate-200 shadow-2xl"
+      className="fixed z-[100] min-w-[205px] rounded-xl border border-white/[0.12] bg-surface2 py-1.5 text-xs text-slate-200 shadow-2xl"
       onContextMenu={(e) => e.preventDefault()}
     >
       {items.map((item) => {
@@ -82,7 +82,7 @@ export function ContextMenu({ x, y, items, onClose }: ContextMenuProps) {
               }}
               className={`flex w-full items-center justify-between gap-3 px-3 py-2 text-left transition-colors ${
                 item.disabled
-                  ? 'cursor-not-allowed text-slate-600'
+                  ? 'cursor-not-allowed text-slate-400 opacity-50'
                   : item.danger
                     ? 'text-rose-400 hover:bg-rose-500/15'
                     : 'text-slate-200 hover:bg-white/10 hover:text-white'
@@ -97,7 +97,7 @@ export function ContextMenu({ x, y, items, onClose }: ContextMenuProps) {
 
             {hasChildren && openSubmenuId === item.id && (
               <div
-                className={`absolute top-0 z-[101] max-h-64 min-w-[190px] overflow-y-auto rounded-xl glass-elevated py-1.5 shadow-2xl ${
+                className={`absolute top-0 z-[101] max-h-64 min-w-[190px] overflow-y-auto rounded-xl border border-white/[0.12] bg-surface2 py-1.5 shadow-2xl ${
                   flipSubmenuLeft ? 'right-full mr-1' : 'left-full ml-1'
                 }`}
               >
@@ -113,7 +113,7 @@ export function ContextMenu({ x, y, items, onClose }: ContextMenuProps) {
                     }}
                     className={`flex w-full items-center gap-2.5 px-3 py-2 text-left transition-colors ${
                       sub.disabled
-                        ? 'cursor-not-allowed text-slate-500'
+                        ? 'cursor-not-allowed text-slate-400 opacity-50'
                         : 'text-slate-200 hover:bg-white/10 hover:text-white'
                     }`}
                   >

@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { Play, Users } from 'lucide-react'
 import { ArtworkCover } from '@/components/common/ArtworkCover'
@@ -79,6 +79,21 @@ export function ArtistView() {
   }, [artists, selectedArtist])
 
   const artistListRef = useRef<HTMLDivElement>(null)
+  const [selectedAlbumFilter, setSelectedAlbumFilter] = useState<string | null>(null)
+  const [showAllAlbums, setShowAllAlbums] = useState(false)
+
+  useEffect(() => {
+    setSelectedAlbumFilter(null)
+    setShowAllAlbums(false)
+  }, [activeArtist?.name])
+
+  const displayedTracks = useMemo(() => {
+    if (!activeArtist) return []
+    if (!selectedAlbumFilter) return activeArtist.tracks
+    return activeArtist.tracks.filter(
+      (tr) => (tr.album?.trim() || 'Unknown Album') === selectedAlbumFilter
+    )
+  }, [activeArtist, selectedAlbumFilter])
 
   const artistVirtualizer = useVirtualizer({
     count: artists.length,
@@ -94,9 +109,9 @@ export function ArtistView() {
 
       {artists.length === 0 ? (
         <div className="flex flex-1 flex-col items-center justify-center p-10 text-center">
-          <Users className="mb-3 h-10 w-10 text-slate-600" />
+          <Users className="mb-3 h-10 w-10 text-slate-400" />
           <p className="text-sm font-semibold text-slate-300">No Artists Found</p>
-          <p className="mt-1 text-xs text-slate-500">
+          <p className="mt-1 text-xs text-slate-400">
             Adjust your filters or add a music folder to browse artists.
           </p>
         </div>
@@ -105,7 +120,7 @@ export function ArtistView() {
           {/* Left Artist Directory */}
           <div
             ref={artistListRef}
-            className="w-64 shrink-0 overflow-y-auto border-r border-white/[0.07] bg-surface/35 p-2.5"
+            className="w-64 shrink-0 overflow-y-auto border-r border-white/[0.07] bg-surface1 p-2.5"
           >
             <div
               style={{
@@ -145,7 +160,7 @@ export function ArtistView() {
                     />
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-xs font-semibold">{artist.name}</p>
-                      <p className="text-[10px] text-slate-400">
+                      <p className="text-[11px] text-slate-400">
                         {artist.albums.length} {artist.albums.length === 1 ? 'album' : 'albums'} ·{' '}
                         {artist.tracks.length} {artist.tracks.length === 1 ? 'track' : 'tracks'}
                       </p>
@@ -159,7 +174,7 @@ export function ArtistView() {
           {/* Right Artist Detail */}
           {activeArtist && (
             <div className="flex flex-1 flex-col overflow-hidden">
-              <div className="border-b border-white/[0.07] bg-surface/40 px-6 py-4">
+              <div className="border-b border-white/[0.07] bg-surface2 px-6 py-4">
                 <div className="flex items-center justify-between gap-4">
                   <div className="flex items-center gap-4 min-w-0">
                     <ArtworkCover
@@ -170,55 +185,99 @@ export function ArtistView() {
                       roundedClassName="rounded-full"
                     />
                     <div className="min-w-0">
-                      <span className="text-[10px] font-semibold uppercase tracking-widest text-accentGlow">
+                      <span className="text-[11px] font-semibold uppercase tracking-widest text-accentGlow">
                         Artist
                       </span>
                       <h2 className="truncate text-lg font-bold text-white">{activeArtist.name}</h2>
                       <p className="text-xs text-slate-400">
                         {activeArtist.albums.length}{' '}
                         {activeArtist.albums.length === 1 ? 'album' : 'albums'} ·{' '}
-                        {activeArtist.tracks.length}{' '}
-                        {activeArtist.tracks.length === 1 ? 'track' : 'tracks'}
+                        {displayedTracks.length}{' '}
+                        {displayedTracks.length === 1 ? 'track' : 'tracks'}
+                        {selectedAlbumFilter ? ` in "${selectedAlbumFilter}"` : ''}
                       </p>
                     </div>
                   </div>
 
-                  {activeArtist.tracks[0] && (
+                  {displayedTracks[0] && (
                     <button
                       type="button"
-                      onClick={() => void playTrack(activeArtist.tracks[0], activeArtist.tracks)}
+                      onClick={() => void playTrack(displayedTracks[0], displayedTracks)}
                       className="inline-flex h-9 items-center gap-2 rounded-xl bg-accent px-4 text-xs font-semibold text-white shadow-glow hover:brightness-110 transition-all"
                     >
                       <Play className="h-3.5 w-3.5" />
-                      <span>Play Artist</span>
+                      <span>{selectedAlbumFilter ? 'Play Album' : 'Play Artist'}</span>
                     </button>
                   )}
                 </div>
 
-                {/* Grouped Album Chips */}
+                {/* Interactive Grouped Album Chips */}
                 {activeArtist.albums.length > 0 && (
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    {activeArtist.albums.map((alb) => (
-                      <div
-                        key={alb.album}
-                        className="inline-flex items-center gap-2 rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[11px] text-slate-200"
+                  <div className="mt-3 flex items-center gap-2">
+                    <div
+                      className={`flex flex-1 items-center gap-2 ${
+                        showAllAlbums
+                          ? 'flex-wrap'
+                          : 'overflow-x-auto pb-1'
+                      }`}
+                    >
+                      {selectedAlbumFilter && (
+                        <button
+                          type="button"
+                          onClick={() => setSelectedAlbumFilter(null)}
+                          className="inline-flex shrink-0 items-center rounded-lg border border-white/15 bg-surfaceInset px-2.5 py-1.5 text-[11px] font-medium text-slate-300 hover:bg-white/10 hover:text-white transition-colors"
+                        >
+                          All Albums
+                        </button>
+                      )}
+                      {activeArtist.albums.map((alb) => {
+                        const isSelected = selectedAlbumFilter === alb.album
+                        return (
+                          <button
+                            key={alb.album}
+                            type="button"
+                            aria-pressed={isSelected}
+                            onClick={() =>
+                              setSelectedAlbumFilter((prev) =>
+                                prev === alb.album ? null : alb.album
+                              )
+                            }
+                            className={`inline-flex shrink-0 items-center gap-2 rounded-lg border px-2.5 py-1 text-[11px] transition-colors ${
+                              isSelected
+                                ? 'border-accent/60 bg-accent/20 text-white'
+                                : 'border-white/10 bg-surface1 text-slate-200 hover:border-white/20 hover:bg-white/[0.06]'
+                            }`}
+                          >
+                            <ArtworkCover
+                              artworkPath={alb.artworkPath}
+                              alt={alb.album}
+                              className="h-5 w-5"
+                              iconClassName="h-3 w-3"
+                              roundedClassName="rounded"
+                            />
+                            <span className="max-w-[160px] truncate font-medium">{alb.album}</span>
+                            <span className="font-mono text-[11px] tabular-nums text-slate-400">
+                              ({alb.count})
+                            </span>
+                          </button>
+                        )
+                      })}
+                    </div>
+
+                    {activeArtist.albums.length > 6 && (
+                      <button
+                        type="button"
+                        onClick={() => setShowAllAlbums((prev) => !prev)}
+                        className="shrink-0 rounded-lg border border-white/10 bg-surfaceInset px-2.5 py-1 text-[11px] font-medium text-slate-300 hover:text-white transition-colors"
                       >
-                        <ArtworkCover
-                          artworkPath={alb.artworkPath}
-                          alt={alb.album}
-                          className="h-5 w-5"
-                          iconClassName="h-3 w-3"
-                          roundedClassName="rounded"
-                        />
-                        <span className="max-w-[160px] truncate font-medium">{alb.album}</span>
-                        <span className="font-mono text-[10px] text-slate-500">({alb.count})</span>
-                      </div>
-                    ))}
+                        {showAllAlbums ? 'Show less' : `Show all (${activeArtist.albums.length})`}
+                      </button>
+                    )}
                   </div>
                 )}
               </div>
 
-              <TrackTable tracks={activeArtist.tracks} />
+              <TrackTable tracks={displayedTracks} />
             </div>
           )}
         </div>

@@ -6,8 +6,10 @@ import {
   Check,
   GripVertical,
   Library,
+  Link2,
   ListPlus,
   Lock,
+  MoreHorizontal,
   Play,
   Radio,
   RefreshCw,
@@ -20,7 +22,9 @@ import {
 } from 'lucide-react'
 import { ArtworkCover } from '@/components/common/ArtworkCover'
 import { KeyBadge } from '@/components/common/KeyBadge'
+import { OnlineSearchResults } from '@/components/library/OnlineSearchResults'
 import { PartyModePanel } from '@/components/party/PartyModePanel'
+import { parsePartyExternalUrl } from '@shared/externalUrl'
 import { useLibraryStore } from '@/store/useLibraryStore'
 import { usePartyStore } from '@/store/usePartyStore'
 import { usePlayerStore } from '@/store/usePlayerStore'
@@ -47,7 +51,7 @@ const SORT_OPTIONS: Array<{ id: LibrarySortKey; label: string; defaultDir: 'asc'
   { id: 'added_at', label: 'Recently Added', defaultDir: 'desc' }
 ]
 
-const FOCUS_RING = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/70'
+const FOCUS_RING = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent'
 
 function parseCamelotRank(camelotKey: string | null): number {
   if (!camelotKey) return 999
@@ -95,8 +99,10 @@ export function AutoDjQueuePanel({
   const [sortBy, setSortBy] = useState<LibrarySortKey>('title')
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc')
   const [recentlyQueuedId, setRecentlyQueuedId] = useState<number | null>(null)
+  const [openMenuIndex, setOpenMenuIndex] = useState<number | null>(null)
   const queueFeedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const libraryScrollRef = useRef<HTMLDivElement>(null)
+  const openMenuContainerRef = useRef<HTMLDivElement | null>(null)
 
   const partySession = usePartyStore((s) => s.session)
   const partyActive = partySession?.active ?? false
@@ -114,6 +120,32 @@ export function AutoDjQueuePanel({
       }
     }
   }, [])
+
+  useEffect(() => {
+    if (openMenuIndex === null) return
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation()
+        setOpenMenuIndex(null)
+      }
+    }
+    const handlePointerDown = (e: Event) => {
+      const target = e.target as Node | null
+      if (openMenuContainerRef.current && target && !openMenuContainerRef.current.contains(target)) {
+        setOpenMenuIndex(null)
+      }
+    }
+
+    document.addEventListener('keydown', handleKeyDown)
+    document.addEventListener('pointerdown', handlePointerDown)
+    document.addEventListener('mousedown', handlePointerDown)
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown)
+      document.removeEventListener('pointerdown', handlePointerDown)
+      document.removeEventListener('mousedown', handlePointerDown)
+    }
+  }, [openMenuIndex])
 
   const folders = useLibraryStore((s) => s.folders)
   const playlists = useLibraryStore((s) => s.playlists)
@@ -255,19 +287,21 @@ export function AutoDjQueuePanel({
   return (
     <div className={`flex h-full flex-col overflow-hidden ${className}`}>
       {/* Header + 3-Tab Switcher */}
-      <div className="border-b border-white/[0.07] px-3.5 pt-3 pb-3">
+      <div className="border-b border-white/[0.08] px-3.5 pt-3 pb-3">
         {/* Top Tab Switcher: Up Next | Library | Party */}
         <div
           role="tablist"
           aria-label="DJ browser tabs"
-          className="grid grid-cols-3 gap-1 rounded-xl border border-white/10 bg-[#0B0D13] p-1"
+          className="grid grid-cols-3 gap-1 rounded-xl border border-white/10 bg-surfaceInset p-1"
         >
           <button
+            id="dj-tab-queue"
             type="button"
             role="tab"
+            aria-controls="dj-panel-queue"
             aria-selected={activeTab === 'queue'}
             onClick={() => setActiveTab('queue')}
-            className={`inline-flex items-center justify-center gap-1 rounded-lg px-2 py-1.5 text-xs font-semibold transition-all ${FOCUS_RING} ${
+            className={`inline-flex items-center justify-center gap-1 rounded-lg px-2 py-1.5 text-xs font-semibold transition-colors ${FOCUS_RING} ${
               activeTab === 'queue'
                 ? 'bg-accent text-white shadow-glow'
                 : 'text-slate-400 hover:bg-white/[0.05] hover:text-slate-100'
@@ -293,11 +327,13 @@ export function AutoDjQueuePanel({
           </button>
 
           <button
+            id="dj-tab-library"
             type="button"
             role="tab"
+            aria-controls="dj-panel-library"
             aria-selected={activeTab === 'library'}
             onClick={() => setActiveTab('library')}
-            className={`inline-flex items-center justify-center gap-1 rounded-lg px-2 py-1.5 text-xs font-semibold transition-all ${FOCUS_RING} ${
+            className={`inline-flex items-center justify-center gap-1 rounded-lg px-2 py-1.5 text-xs font-semibold transition-colors ${FOCUS_RING} ${
               activeTab === 'library'
                 ? 'bg-accent text-white shadow-glow'
                 : 'text-slate-400 hover:bg-white/[0.05] hover:text-slate-100'
@@ -317,11 +353,13 @@ export function AutoDjQueuePanel({
           </button>
 
           <button
+            id="dj-tab-party"
             type="button"
             role="tab"
+            aria-controls="dj-panel-party"
             aria-selected={activeTab === 'party'}
             onClick={() => setActiveTab('party')}
-            className={`inline-flex items-center justify-center gap-1 rounded-lg px-2 py-1.5 text-xs font-semibold transition-all ${FOCUS_RING} ${
+            className={`inline-flex items-center justify-center gap-1 rounded-lg px-2 py-1.5 text-xs font-semibold transition-colors ${FOCUS_RING} ${
               activeTab === 'party'
                 ? 'bg-accent text-white shadow-glow'
                 : 'text-slate-400 hover:bg-white/[0.05] hover:text-slate-100'
@@ -359,10 +397,10 @@ export function AutoDjQueuePanel({
                 <button
                   type="button"
                   onClick={toggleAutoDj}
-                  className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-all ${FOCUS_RING} ${
+                  className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors ${FOCUS_RING} ${
                     autoDjConfig.enabled
                       ? 'border-accent/50 bg-accent/20 text-white shadow-glow'
-                      : 'border-white/10 bg-[#0B0D13] text-slate-400 hover:text-white'
+                      : 'border-white/10 bg-surfaceInset text-slate-400 hover:text-white'
                   }`}
                 >
                   {autoDjConfig.enabled ? 'ON' : 'OFF'}
@@ -375,19 +413,19 @@ export function AutoDjQueuePanel({
                     type="button"
                     onClick={rerollQueue}
                     title="Reroll unlocked upcoming tracks"
-                    className={`inline-flex h-7 items-center gap-1 rounded-lg border border-white/10 bg-[#0B0D13] px-2.5 text-[11px] font-medium text-slate-200 hover:bg-white/10 hover:text-white transition-colors ${FOCUS_RING}`}
+                    className={`inline-flex h-7 items-center gap-1 rounded-lg border border-white/10 bg-surfaceInset px-2.5 text-[11px] font-medium text-slate-200 hover:bg-white/10 hover:text-white transition-colors ${FOCUS_RING}`}
                   >
                     <RefreshCw className="h-3 w-3" />
                     <span>Reroll</span>
                   </button>
                 )}
 
-                {autoDjQueue.length > 0 && (
+                {autoDjConfig.enabled && autoDjQueue.length > 0 && (
                   <button
                     type="button"
                     onClick={() => void triggerManualCrossfade()}
                     title="Mix into next queued track now"
-                    className={`inline-flex h-7 items-center gap-1 rounded-lg bg-accent px-2.5 text-[11px] font-semibold text-white shadow-glow hover:brightness-110 transition-all ${FOCUS_RING}`}
+                    className={`inline-flex h-7 items-center gap-1 rounded-lg bg-accent px-2.5 text-[11px] font-semibold text-white shadow-glow hover:brightness-110 transition-colors ${FOCUS_RING}`}
                   >
                     <Wand2 className="h-3 w-3" />
                     <span>Mix Next</span>
@@ -397,7 +435,7 @@ export function AutoDjQueuePanel({
             </div>
 
             {!autoDjConfig.enabled && (
-              <div className="mt-2.5 flex items-center justify-between gap-2 rounded-xl bg-[#0B0D13] px-3 py-2 text-[11px] text-slate-300 ring-1 ring-inset ring-white/[0.06]">
+              <div className="mt-2.5 flex items-center justify-between gap-2 rounded-xl bg-surfaceInset px-3 py-2 text-[11px] text-slate-300 ring-1 ring-inset ring-white/[0.06]">
                 <span>Playing in normal order. Enable Auto-Mix for harmonic transitions.</span>
                 <button
                   type="button"
@@ -415,7 +453,7 @@ export function AutoDjQueuePanel({
                 <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                   Source
                 </span>
-                <div className="inline-flex rounded-lg border border-white/10 bg-[#0B0D13] p-0.5">
+                <div className="inline-flex rounded-lg border border-white/10 bg-surfaceInset p-0.5">
                   {(['library', 'liked', 'folder', 'playlist'] as const).map((scopeType) => {
                     const disabled =
                       (scopeType === 'liked' && likedTracksCount === 0) ||
@@ -449,7 +487,7 @@ export function AutoDjQueuePanel({
                       })
                     }
                     aria-label="Select Auto-DJ folder scope"
-                    className={`h-7 max-w-[160px] rounded-lg border border-white/10 bg-[#121520] px-2 text-xs text-slate-200 focus:border-accent/60 ${FOCUS_RING}`}
+                    className={`h-7 max-w-[160px] rounded-lg border border-white/10 bg-surface2 px-2 text-xs text-slate-200 focus:border-accent/60 ${FOCUS_RING}`}
                   >
                     {activeFolders.map((f) => (
                       <option key={f.id} value={f.id}>
@@ -468,7 +506,7 @@ export function AutoDjQueuePanel({
                       })
                     }
                     aria-label="Select Auto-DJ playlist scope"
-                    className={`h-7 max-w-[160px] rounded-lg border border-white/10 bg-[#121520] px-2 text-xs text-slate-200 focus:border-accent/60 ${FOCUS_RING}`}
+                    className={`h-7 max-w-[160px] rounded-lg border border-white/10 bg-surface2 px-2 text-xs text-slate-200 focus:border-accent/60 ${FOCUS_RING}`}
                   >
                     {playlists.map((p) => (
                       <option key={p.id} value={p.id}>
@@ -482,7 +520,7 @@ export function AutoDjQueuePanel({
 
             {/* Current Anchor Summary (Auto-Mix only) */}
             {autoDjConfig.enabled && activeTrack && !compact && (
-              <div className="mt-2.5 flex items-center gap-2 rounded-xl bg-[#0B0D13] px-2.5 py-1.5 text-xs ring-1 ring-inset ring-white/[0.06]">
+              <div className="mt-2.5 flex items-center gap-2 rounded-xl bg-surfaceInset px-2.5 py-1.5 text-xs ring-1 ring-inset ring-white/[0.06]">
                 <span className="text-[11px] font-semibold uppercase tracking-wider text-accentGlow">
                   Anchor
                 </span>
@@ -499,14 +537,18 @@ export function AutoDjQueuePanel({
           /* Library Search & Sort Controls */
           <div className="mt-3 space-y-2">
             <div className="relative">
-              <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+              {parsePartyExternalUrl(searchQuery) ? (
+                <Link2 className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-accentGlow" />
+              ) : (
+                <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+              )}
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search title, artist, album, BPM, key..."
+                placeholder="Search library or paste Spotify / YouTube link..."
                 aria-label="Search library tracks"
-                className={`h-8 w-full rounded-xl border border-white/10 bg-[#0B0D13] pr-8 pl-8 text-xs text-white placeholder:text-slate-400 focus:border-accent/60 ${FOCUS_RING}`}
+                className={`h-8 w-full rounded-xl border border-white/10 bg-surfaceInset pr-8 pl-8 text-xs text-white placeholder:text-slate-400 focus:border-accent/60 ${FOCUS_RING}`}
               />
               {searchQuery && (
                 <button
@@ -535,7 +577,7 @@ export function AutoDjQueuePanel({
                   value={sortBy}
                   onChange={(e) => handleSortChange(e.target.value as LibrarySortKey)}
                   aria-label="Sort library tracks"
-                  className={`h-6 rounded-lg border border-white/10 bg-[#121520] px-1.5 text-[11px] text-slate-200 focus:border-accent/60 ${FOCUS_RING}`}
+                  className={`h-6 rounded-lg border border-white/10 bg-surface2 px-1.5 text-[11px] text-slate-200 focus:border-accent/60 ${FOCUS_RING}`}
                 >
                   {SORT_OPTIONS.map((opt) => (
                     <option key={opt.id} value={opt.id}>
@@ -548,7 +590,7 @@ export function AutoDjQueuePanel({
                   onClick={() => setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'))}
                   title={sortDir === 'asc' ? 'Ascending order' : 'Descending order'}
                   aria-label="Toggle sort direction"
-                  className={`flex h-6 w-6 items-center justify-center rounded-lg border border-white/10 bg-[#0B0D13] text-slate-300 hover:bg-white/10 hover:text-white ${FOCUS_RING}`}
+                  className={`flex h-6 w-6 items-center justify-center rounded-lg border border-white/10 bg-surfaceInset text-slate-300 hover:bg-white/10 hover:text-white ${FOCUS_RING}`}
                 >
                   {sortDir === 'asc' ? (
                     <ArrowUp className="h-3 w-3" />
@@ -562,63 +604,344 @@ export function AutoDjQueuePanel({
         ) : null}
       </div>
 
-      {/* Tab Body */}
-      {activeTab === 'party' ? (
-        <PartyModePanel />
-      ) : activeTab === 'queue' ? (
-        <div className="flex-1 overflow-y-auto px-2 py-1.5">
-          {autoDjQueue.length === 0 ? (
-            <div className="m-2 flex h-[calc(100%-16px)] flex-col items-center justify-center rounded-2xl border border-dashed border-white/10 p-6 text-center">
-              <Radio className="mb-2.5 h-8 w-8 text-slate-400" />
-              <p className="text-xs font-semibold text-slate-200">
-                {autoDjConfig.enabled ? 'Auto-DJ Queue Empty' : 'Up Next Is Empty'}
-              </p>
-              <p className="mt-1 max-w-xs text-[11px] text-slate-400">
-                {!autoDjConfig.enabled
-                  ? 'You are at the end of the current list. Enable Repeat All, turn on Auto-Mix, or add tracks from the Library tab.'
-                  : showDeckControls
-                    ? 'Add at least two tracks in your selected scope or switch to the Library tab to drag tracks onto Deck A & B.'
-                    : 'Add at least two tracks in your selected scope or switch to the Library tab to add tracks to Up Next.'}
-              </p>
-            </div>
-          ) : (
-            <div className="divide-y divide-white/[0.05]">
-              {autoDjQueue.map((item, idx) => {
-                const { track } = item
-                const matchPct = Math.round(Math.max(0, Math.min(1, item.score)) * 100)
-                const onDeckA = deckATrackId === track.id
-                const onDeckB = deckBTrackId === track.id
+      {/* Tab Body (WAI-ARIA tabpanel) */}
+      <div
+        role="tabpanel"
+        id={`dj-panel-${activeTab}`}
+        aria-labelledby={`dj-tab-${activeTab}`}
+        className="flex min-h-0 flex-1 flex-col overflow-hidden"
+      >
+        {activeTab === 'party' ? (
+          <PartyModePanel />
+        ) : activeTab === 'queue' ? (
+          <div className="flex-1 overflow-y-auto px-2 py-1.5">
+            {autoDjQueue.length === 0 ? (
+              <div className="m-2 flex h-[calc(100%-16px)] flex-col items-center justify-center rounded-2xl border border-dashed border-white/10 p-6 text-center">
+                <Radio className="mb-2.5 h-8 w-8 text-slate-400" />
+                <p className="text-xs font-semibold text-slate-200">
+                  {autoDjConfig.enabled ? 'Auto-DJ Queue Empty' : 'Up Next Is Empty'}
+                </p>
+                <p className="mt-1 max-w-xs text-[11px] text-slate-400">
+                  {!autoDjConfig.enabled
+                    ? 'You are at the end of the current list. Enable Repeat All, turn on Auto-Mix, or add tracks from the Library tab.'
+                    : showDeckControls
+                      ? 'Add at least two tracks in your selected scope or switch to the Library tab to drag tracks onto Deck A & B.'
+                      : 'Add at least two tracks in your selected scope or switch to the Library tab to add tracks to Up Next.'}
+                </p>
+              </div>
+            ) : (
+              <div className="divide-y divide-white/[0.06]">
+                {autoDjQueue.map((item, idx) => {
+                  const { track } = item
+                  const matchPct = Math.round(Math.max(0, Math.min(1, item.score)) * 100)
+                  const onDeckA = deckATrackId === track.id
+                  const onDeckB = deckBTrackId === track.id
+                  const menuOpen = openMenuIndex === idx
 
-                return (
-                  <div
-                    key={`${track.id}-${idx}`}
-                    draggable={showDeckControls}
-                    onDragStart={
-                      showDeckControls ? (e) => setTrackDragData(e, track.id) : undefined
-                    }
-                    className={`group rounded-lg px-2 py-2 transition-colors ${
-                      showDeckControls ? 'cursor-grab active:cursor-grabbing ' : ''
-                    }${
-                      item.locked
-                        ? 'bg-accent/[0.09] ring-1 ring-inset ring-accent/30'
-                        : onDeckA
-                          ? 'bg-deckA/[0.07]'
-                          : onDeckB
-                            ? 'bg-deckB/[0.07]'
-                            : idx === 0
-                              ? 'bg-white/[0.035] hover:bg-white/[0.055]'
-                              : 'hover:bg-white/[0.045]'
-                    }`}
-                  >
-                    <div className="flex items-center gap-2">
-                      <div className="flex shrink-0 items-center gap-0.5 text-slate-400">
-                        {showDeckControls && (
-                          <GripVertical className="h-3.5 w-3.5 opacity-45 group-hover:opacity-90" />
-                        )}
-                        <span className="w-4 text-center font-mono text-[11px] font-semibold tabular-nums">
-                          {idx + 1}
-                        </span>
+                  return (
+                    <div
+                      key={`${track.id}-${idx}`}
+                      draggable={showDeckControls}
+                      onDragStart={
+                        showDeckControls ? (e) => setTrackDragData(e, track.id) : undefined
+                      }
+                      className={`group relative rounded-lg px-2 py-2 transition-colors ${
+                        showDeckControls ? 'cursor-grab active:cursor-grabbing ' : ''
+                      }${
+                        item.locked
+                          ? 'bg-accent/[0.09] ring-1 ring-inset ring-accent/30'
+                          : onDeckA
+                            ? 'bg-deckA/[0.07]'
+                            : onDeckB
+                              ? 'bg-deckB/[0.07]'
+                              : idx === 0
+                                ? 'bg-white/[0.035] hover:bg-white/[0.055]'
+                                : 'hover:bg-white/[0.045]'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2">
+                        <div className="relative shrink-0">
+                          <ArtworkCover
+                            artworkPath={track.artworkPath}
+                            alt={track.album}
+                            className={compact ? 'h-9 w-9' : 'h-10 w-10'}
+                            iconClassName="h-4 w-4"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => void playTrack(track)}
+                            title={`Play ${track.title} now`}
+                            aria-label={`Play ${track.title} now`}
+                            className={`absolute inset-0 flex items-center justify-center rounded-lg bg-black/60 text-white opacity-0 group-hover:opacity-100 transition-opacity ${FOCUS_RING}`}
+                          >
+                            <Play className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+
+                        {/* Decluttered 2-line track info */}
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5">
+                            <p className="truncate text-xs font-semibold text-white">
+                              {track.title}
+                            </p>
+                            {idx === 0 && (
+                              <span className="shrink-0 rounded bg-accentGlow/20 px-1.5 py-px font-mono text-[11px] font-bold uppercase tracking-wider text-slate-200">
+                                Next
+                              </span>
+                            )}
+                            {item.locked && (
+                              <Lock
+                                className="h-3 w-3 shrink-0 text-accentGlow"
+                                aria-label="Locked in queue"
+                              />
+                            )}
+                          </div>
+
+                          <p className="truncate text-[11px] text-slate-400">
+                            <span>{track.artist}</span>
+                            <span> · </span>
+                            <span className="font-mono tabular-nums">
+                              {formatBpm(track.bpm)} BPM
+                            </span>
+                            <span> · </span>
+                            <span className="font-mono tabular-nums">
+                              {track.camelotKey ?? '—'}
+                            </span>
+                            <span> · </span>
+                            <span className="font-mono tabular-nums">
+                              {formatDuration(track.duration)}
+                            </span>
+                          </p>
+
+                          <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                            {autoDjConfig.enabled && (
+                              <span
+                                className="rounded bg-emerald-500/15 px-1.5 py-0.5 font-mono text-[11px] font-medium tabular-nums text-emerald-300"
+                                title={`BPM ${Math.round(item.bpmScore * 100)}% · Key ${Math.round(item.harmonicScore * 100)}% · Flow ${Math.round(item.flowScore * 100)}%`}
+                              >
+                                {matchPct}% Match
+                              </span>
+                            )}
+                            {partyActive && requesterByTrackId[track.id] && (
+                              <span className="max-w-[110px] truncate rounded bg-white/[0.06] px-1.5 py-0.5 text-[11px] font-medium text-slate-300">
+                                @{requesterByTrackId[track.id]}
+                              </span>
+                            )}
+                            {partyActive && (votesByTrackId[track.id] ?? 0) > 0 && (
+                              <span className="rounded border border-emerald-400/35 bg-emerald-500/15 px-1.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-emerald-300">
+                                ▲ {votesByTrackId[track.id]}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Quick Deck Load (Load A / Load B) + Overflow Menu */}
+                        <div
+                          ref={menuOpen ? openMenuContainerRef : undefined}
+                          className="relative flex shrink-0 items-center gap-1"
+                        >
+                          {showDeckControls && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => handleLoadToDeck('A', track)}
+                                title={`Load ${track.title} onto Deck A`}
+                                aria-label={`Load ${track.title} onto Deck A`}
+                                className={`h-6 rounded-md border px-1.5 font-mono text-[11px] font-semibold transition-colors ${FOCUS_RING} ${
+                                  onDeckA
+                                    ? 'border-deckA bg-deckA/30 text-white'
+                                    : 'border-deckA/40 bg-deckA/10 text-deckA hover:bg-deckA/25 hover:text-white'
+                                }`}
+                              >
+                                Load A
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleLoadToDeck('B', track)}
+                                title={`Load ${track.title} onto Deck B`}
+                                aria-label={`Load ${track.title} onto Deck B`}
+                                className={`h-6 rounded-md border px-1.5 font-mono text-[11px] font-semibold transition-colors ${FOCUS_RING} ${
+                                  onDeckB
+                                    ? 'border-deckB bg-deckB/30 text-white'
+                                    : 'border-deckB/40 bg-deckB/10 text-deckB hover:bg-deckB/25 hover:text-white'
+                                }`}
+                              >
+                                Load B
+                              </button>
+                            </>
+                          )}
+
+                          <button
+                            type="button"
+                            aria-haspopup="menu"
+                            aria-expanded={menuOpen}
+                            aria-label={`Queue actions for ${track.title}`}
+                            onClick={() => setOpenMenuIndex(menuOpen ? null : idx)}
+                            className={`flex h-6 w-6 items-center justify-center rounded-md border border-white/10 bg-surfaceInset text-slate-300 hover:bg-white/10 hover:text-white transition-colors ${FOCUS_RING}`}
+                          >
+                            <MoreHorizontal className="h-3.5 w-3.5" />
+                          </button>
+
+                          {menuOpen && (
+                            <div
+                              role="menu"
+                              aria-label={`Queue actions menu for ${track.title}`}
+                              className="absolute top-full right-0 z-30 mt-1 w-36 rounded-xl border border-white/[0.12] bg-surface2 p-1 shadow-2xl"
+                            >
+                              <button
+                                type="button"
+                                role="menuitem"
+                                onClick={() => {
+                                  toggleQueueLock(idx)
+                                  setOpenMenuIndex(null)
+                                }}
+                                className={`flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs text-slate-200 hover:bg-white/10 hover:text-white ${FOCUS_RING}`}
+                              >
+                                {item.locked ? (
+                                  <>
+                                    <Unlock className="h-3.5 w-3.5 text-accentGlow" />
+                                    <span>Unlock</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <Lock className="h-3.5 w-3.5 text-slate-300" />
+                                    <span>Lock</span>
+                                  </>
+                                )}
+                              </button>
+
+                              <button
+                                type="button"
+                                role="menuitem"
+                                disabled={idx === 0}
+                                onClick={() => {
+                                  reorderQueue(idx, idx - 1)
+                                  setOpenMenuIndex(null)
+                                }}
+                                className={`flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs text-slate-200 hover:bg-white/10 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 ${FOCUS_RING}`}
+                              >
+                                <ArrowUp className="h-3.5 w-3.5" />
+                                <span>Move Up</span>
+                              </button>
+
+                              <button
+                                type="button"
+                                role="menuitem"
+                                disabled={idx === autoDjQueue.length - 1}
+                                onClick={() => {
+                                  reorderQueue(idx, idx + 1)
+                                  setOpenMenuIndex(null)
+                                }}
+                                className={`flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs text-slate-200 hover:bg-white/10 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 ${FOCUS_RING}`}
+                              >
+                                <ArrowDown className="h-3.5 w-3.5" />
+                                <span>Move Down</span>
+                              </button>
+
+                              <button
+                                type="button"
+                                role="menuitem"
+                                onClick={() => {
+                                  removeFromQueue(idx)
+                                  setOpenMenuIndex(null)
+                                }}
+                                className={`flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs text-rose-300 hover:bg-rose-500/15 hover:text-rose-200 ${FOCUS_RING}`}
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                                <span>Remove</span>
+                              </button>
+                            </div>
+                          )}
+                        </div>
                       </div>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+          </div>
+        ) : (
+          /* Full Library Browser Tab (Online Search + Virtualized Local List) */
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+            <OnlineSearchResults
+              query={searchQuery}
+              localMatchCount={filteredLibraryTracks.length}
+              compact
+              showDeckActions={showDeckControls}
+            />
+            <div ref={libraryScrollRef} className="flex-1 overflow-y-auto px-2 py-1">
+            {filteredLibraryTracks.length === 0 ? (
+              <div className="m-2 flex h-[calc(100%-16px)] flex-col items-center justify-center rounded-2xl border border-dashed border-white/10 p-6 text-center">
+                <Library className="mb-2.5 h-8 w-8 text-slate-400" />
+                <p className="text-xs font-semibold text-slate-200">
+                  {allTracks.length === 0 ? 'Your Library Is Empty' : 'No Matching Tracks'}
+                </p>
+                <p className="mt-1 max-w-xs text-[11px] text-slate-400">
+                  {allTracks.length === 0
+                    ? showDeckControls
+                      ? 'Add a music folder from the sidebar to browse and drag tracks onto Deck A & B.'
+                      : 'Add a music folder from the sidebar to browse and queue tracks.'
+                    : 'Try another title, artist, genre, BPM, or Camelot key.'}
+                </p>
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery('')}
+                    className={`mt-3 rounded-lg border border-white/15 bg-white/[0.06] px-3 py-1 text-[11px] font-semibold text-white hover:bg-white/15 transition-colors ${FOCUS_RING}`}
+                  >
+                    Clear Search
+                  </button>
+                )}
+              </div>
+            ) : (
+              <div
+                style={{
+                  height: `${libraryVirtualizer.getTotalSize()}px`,
+                  width: '100%',
+                  position: 'relative'
+                }}
+              >
+                {libraryVirtualizer.getVirtualItems().map((virtualRow) => {
+                  const track = filteredLibraryTracks[virtualRow.index]
+                  if (!track) return null
+                  const onDeckA = deckATrackId === track.id
+                  const onDeckB = deckBTrackId === track.id
+                  const wasQueued = recentlyQueuedId === track.id
+
+                  const isHighlighted = showDeckControls
+                    ? onDeckA || onDeckB
+                    : activeTrack?.id === track.id
+
+                  return (
+                    <div
+                      key={track.id}
+                      style={{
+                        position: 'absolute',
+                        top: 0,
+                        left: 0,
+                        width: '100%',
+                        height: `${rowStride}px`,
+                        transform: `translateY(${virtualRow.start}px)`
+                      }}
+                      draggable={showDeckControls}
+                      onDragStart={
+                        showDeckControls ? (e) => setTrackDragData(e, track.id) : undefined
+                      }
+                      className={`group flex items-center gap-2 border-b border-white/[0.05] px-2 transition-colors ${
+                        showDeckControls ? 'cursor-grab active:cursor-grabbing ' : ''
+                      }${
+                        onDeckA
+                          ? 'bg-deckA/[0.08]'
+                          : onDeckB
+                            ? 'bg-deckB/[0.08]'
+                            : isHighlighted
+                              ? 'bg-accent/[0.09]'
+                              : 'hover:bg-white/[0.045]'
+                      }`}
+                    >
+                      {showDeckControls && (
+                        <GripVertical className="h-3.5 w-3.5 shrink-0 text-slate-400 opacity-45 group-hover:opacity-95" />
+                      )}
 
                       <div className="relative shrink-0">
                         <ArtworkCover
@@ -639,67 +962,38 @@ export function AutoDjQueuePanel({
                       </div>
 
                       <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-1.5">
-                          <p className="truncate text-xs font-semibold text-white">{track.title}</p>
-                          {idx === 0 && (
-                            <span className="shrink-0 rounded bg-accentGlow/20 px-1.5 py-px font-mono text-[10px] font-bold uppercase tracking-wider text-accentGlow">
-                              Next
-                            </span>
-                          )}
-                        </div>
+                        <p className="truncate text-xs font-semibold text-white">{track.title}</p>
                         <p className="truncate text-[11px] text-slate-400">
                           {track.artist} ·{' '}
                           <span className="font-mono tabular-nums">
                             {formatDuration(track.duration)}
                           </span>
                         </p>
-
-                        {/* Match Pills + Party Requester/Votes */}
-                        <div className="mt-1 flex flex-wrap items-center gap-1">
-                          <span className="rounded bg-white/[0.06] px-1.5 py-0.5 font-mono text-[11px] tabular-nums text-slate-200">
+                        <div className="mt-1 flex items-center gap-1 overflow-hidden">
+                          <span className="shrink-0 rounded bg-white/[0.06] px-1.5 py-0.5 font-mono text-[11px] tabular-nums text-slate-200">
                             {formatBpm(track.bpm)} BPM
                           </span>
                           <KeyBadge camelotKey={track.camelotKey} size="xs" />
-                          {track.genre && (
-                            <span className="max-w-[96px] truncate rounded bg-white/[0.05] px-1.5 py-0.5 text-[11px] text-slate-300">
-                              {track.genre}
-                            </span>
-                          )}
-                          {autoDjConfig.enabled && (
-                            <span
-                              className="rounded bg-accent/15 px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-accentGlow"
-                              title={`BPM ${Math.round(item.bpmScore * 100)}% · Key ${Math.round(item.harmonicScore * 100)}% · Flow ${Math.round(item.flowScore * 100)}%`}
-                            >
-                              {item.harmonicRelation !== 'Unknown Key'
-                                ? item.harmonicRelation
-                                : item.matchReason}{' '}
-                              · {matchPct}%
-                            </span>
-                          )}
-                          {partyActive && requesterByTrackId[track.id] && (
-                            <span className="max-w-[110px] truncate rounded bg-white/[0.06] px-1.5 py-0.5 text-[11px] font-medium text-slate-300">
-                              @{requesterByTrackId[track.id]}
-                            </span>
-                          )}
-                          {partyActive && (votesByTrackId[track.id] ?? 0) > 0 && (
-                            <span className="rounded border border-emerald-400/35 bg-emerald-500/15 px-1.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-emerald-300">
-                              ▲ {votesByTrackId[track.id]}
+                          {track.energy !== null && (
+                            <span className="shrink-0 rounded bg-white/[0.05] px-1.5 py-0.5 font-mono text-[11px] tabular-nums text-slate-400">
+                              E{Math.round(track.energy * 100)}
                             </span>
                           )}
                         </div>
                       </div>
 
-                      {/* Deck Load + Queue Controls */}
-                      <div className="flex shrink-0 flex-col items-end gap-1">
+                      {/* Quick Deck Load (A / B) + Add to Queue */}
+                      <div className="flex shrink-0 flex-col items-end justify-center gap-1">
                         {showDeckControls && (
                           <div className="flex items-center gap-1">
                             <button
                               type="button"
                               onClick={() => handleLoadToDeck('A', track)}
-                              title="Load onto Deck A"
-                              className={`flex h-6 w-6 items-center justify-center rounded-md border font-mono text-[11px] font-bold transition-colors ${FOCUS_RING} ${
+                              title={`Load "${track.title}" onto Deck A`}
+                              aria-label={`Load ${track.title} onto Deck A`}
+                              className={`flex h-6 items-center justify-center rounded-md border px-1.5 font-mono text-[11px] font-bold transition-colors ${FOCUS_RING} ${
                                 onDeckA
-                                  ? 'border-deckA bg-deckA/30 text-white shadow-[0_0_8px_rgb(var(--deck-a-rgb)/0.35)]'
+                                  ? 'border-deckA bg-deckA/30 text-white'
                                   : 'border-deckA/40 bg-deckA/10 text-deckA hover:bg-deckA/25 hover:text-white'
                               }`}
                             >
@@ -708,10 +1002,11 @@ export function AutoDjQueuePanel({
                             <button
                               type="button"
                               onClick={() => handleLoadToDeck('B', track)}
-                              title="Load onto Deck B"
-                              className={`flex h-6 w-6 items-center justify-center rounded-md border font-mono text-[11px] font-bold transition-colors ${FOCUS_RING} ${
+                              title={`Load "${track.title}" onto Deck B`}
+                              aria-label={`Load ${track.title} onto Deck B`}
+                              className={`flex h-6 items-center justify-center rounded-md border px-1.5 font-mono text-[11px] font-bold transition-colors ${FOCUS_RING} ${
                                 onDeckB
-                                  ? 'border-deckB bg-deckB/30 text-white shadow-[0_0_8px_rgb(var(--deck-b-rgb)/0.35)]'
+                                  ? 'border-deckB bg-deckB/30 text-white'
                                   : 'border-deckB/40 bg-deckB/10 text-deckB hover:bg-deckB/25 hover:text-white'
                               }`}
                             >
@@ -720,243 +1015,40 @@ export function AutoDjQueuePanel({
                           </div>
                         )}
 
-                        <div className="flex items-center gap-0.5">
-                          <button
-                            type="button"
-                            onClick={() => toggleQueueLock(idx)}
-                            title={item.locked ? 'Unlock slot' : 'Lock track in this slot'}
-                            aria-label={item.locked ? 'Unlock queue slot' : 'Lock queue slot'}
-                            className={`flex h-6 w-6 items-center justify-center rounded-md transition-colors ${FOCUS_RING} ${
-                              item.locked
-                                ? 'bg-accent/25 text-accentGlow'
-                                : 'text-slate-400 hover:bg-white/10 hover:text-white'
-                            }`}
-                          >
-                            {item.locked ? (
-                              <Lock className="h-3 w-3" />
-                            ) : (
-                              <Unlock className="h-3 w-3" />
-                            )}
-                          </button>
-
-                          <button
-                            type="button"
-                            disabled={idx === 0}
-                            onClick={() => reorderQueue(idx, idx - 1)}
-                            title="Move up"
-                            aria-label="Move track up in queue"
-                            className={`flex h-6 w-5 items-center justify-center rounded-md text-slate-400 hover:bg-white/10 hover:text-white disabled:opacity-25 ${FOCUS_RING}`}
-                          >
-                            <ArrowUp className="h-3 w-3" />
-                          </button>
-
-                          <button
-                            type="button"
-                            disabled={idx === autoDjQueue.length - 1}
-                            onClick={() => reorderQueue(idx, idx + 1)}
-                            title="Move down"
-                            aria-label="Move track down in queue"
-                            className={`flex h-6 w-5 items-center justify-center rounded-md text-slate-400 hover:bg-white/10 hover:text-white disabled:opacity-25 ${FOCUS_RING}`}
-                          >
-                            <ArrowDown className="h-3 w-3" />
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => removeFromQueue(idx)}
-                            title="Remove from queue"
-                            aria-label="Remove track from queue"
-                            className={`flex h-6 w-5 items-center justify-center rounded-md text-slate-400 hover:bg-rose-500/20 hover:text-rose-300 ${FOCUS_RING}`}
-                          >
-                            <Trash2 className="h-3 w-3" />
-                          </button>
-                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleAddToQueue(track)}
+                          title={`Add "${track.title}" to Up Next queue`}
+                          className={`inline-flex items-center gap-1 rounded-md border text-[11px] font-medium transition-colors ${FOCUS_RING} ${
+                            showDeckControls ? 'h-5 px-1.5' : 'h-6 px-2'
+                          } ${
+                            wasQueued
+                              ? 'border-emerald-400/50 bg-emerald-500/20 text-emerald-200'
+                              : 'border-white/10 bg-surfaceInset text-slate-300 hover:border-accent/45 hover:bg-accent/15 hover:text-white'
+                          }`}
+                        >
+                          {wasQueued ? (
+                            <>
+                              <Check className="h-3 w-3" />
+                              <span>Added</span>
+                            </>
+                          ) : (
+                            <>
+                              <ListPlus className="h-3 w-3" />
+                              <span>Queue</span>
+                            </>
+                          )}
+                        </button>
                       </div>
                     </div>
-                  </div>
-                )
-              })}
+                  )
+                })}
+              </div>
+            )}
             </div>
-          )}
-        </div>
-      ) : (
-        /* Full Library Browser Tab (Virtualized) */
-        <div ref={libraryScrollRef} className="flex-1 overflow-y-auto px-2 py-1">
-          {filteredLibraryTracks.length === 0 ? (
-            <div className="m-2 flex h-[calc(100%-16px)] flex-col items-center justify-center rounded-2xl border border-dashed border-white/10 p-6 text-center">
-              <Library className="mb-2.5 h-8 w-8 text-slate-400" />
-              <p className="text-xs font-semibold text-slate-200">
-                {allTracks.length === 0 ? 'Your Library Is Empty' : 'No Matching Tracks'}
-              </p>
-              <p className="mt-1 max-w-xs text-[11px] text-slate-400">
-                {allTracks.length === 0
-                  ? showDeckControls
-                    ? 'Add a music folder from the sidebar to browse and drag tracks onto Deck A & B.'
-                    : 'Add a music folder from the sidebar to browse and queue tracks.'
-                  : 'Try another title, artist, genre, BPM, or Camelot key.'}
-              </p>
-              {searchQuery && (
-                <button
-                  type="button"
-                  onClick={() => setSearchQuery('')}
-                  className={`mt-3 rounded-lg border border-white/15 bg-white/[0.06] px-3 py-1 text-[11px] font-semibold text-white hover:bg-white/15 transition-colors ${FOCUS_RING}`}
-                >
-                  Clear Search
-                </button>
-              )}
-            </div>
-          ) : (
-            <div
-              style={{
-                height: `${libraryVirtualizer.getTotalSize()}px`,
-                width: '100%',
-                position: 'relative'
-              }}
-            >
-              {libraryVirtualizer.getVirtualItems().map((virtualRow) => {
-                const track = filteredLibraryTracks[virtualRow.index]
-                if (!track) return null
-                const onDeckA = deckATrackId === track.id
-                const onDeckB = deckBTrackId === track.id
-                const wasQueued = recentlyQueuedId === track.id
-
-                const isHighlighted = showDeckControls
-                  ? onDeckA || onDeckB
-                  : activeTrack?.id === track.id
-
-                return (
-                  <div
-                    key={track.id}
-                    style={{
-                      position: 'absolute',
-                      top: 0,
-                      left: 0,
-                      width: '100%',
-                      height: `${rowStride}px`,
-                      transform: `translateY(${virtualRow.start}px)`
-                    }}
-                    draggable={showDeckControls}
-                    onDragStart={
-                      showDeckControls ? (e) => setTrackDragData(e, track.id) : undefined
-                    }
-                    className={`group flex items-center gap-2 border-b border-white/[0.05] px-2 transition-colors ${
-                      showDeckControls ? 'cursor-grab active:cursor-grabbing ' : ''
-                    }${
-                      onDeckA
-                        ? 'bg-deckA/[0.08]'
-                        : onDeckB
-                          ? 'bg-deckB/[0.08]'
-                          : isHighlighted
-                            ? 'bg-accent/[0.09]'
-                            : 'hover:bg-white/[0.045]'
-                    }`}
-                  >
-                    {showDeckControls && (
-                      <GripVertical className="h-3.5 w-3.5 shrink-0 text-slate-400 opacity-45 group-hover:opacity-95" />
-                    )}
-
-                    <div className="relative shrink-0">
-                      <ArtworkCover
-                        artworkPath={track.artworkPath}
-                        alt={track.album}
-                        className={compact ? 'h-9 w-9' : 'h-10 w-10'}
-                        iconClassName="h-4 w-4"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => void playTrack(track)}
-                        title={`Play ${track.title} now`}
-                        aria-label={`Play ${track.title} now`}
-                        className={`absolute inset-0 flex items-center justify-center rounded-lg bg-black/60 text-white opacity-0 group-hover:opacity-100 transition-opacity ${FOCUS_RING}`}
-                      >
-                        <Play className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-xs font-semibold text-white">{track.title}</p>
-                      <p className="truncate text-[11px] text-slate-400">
-                        {track.artist} ·{' '}
-                        <span className="font-mono tabular-nums">
-                          {formatDuration(track.duration)}
-                        </span>
-                      </p>
-                      <div className="mt-1 flex items-center gap-1 overflow-hidden">
-                        <span className="shrink-0 rounded bg-white/[0.06] px-1.5 py-0.5 font-mono text-[11px] tabular-nums text-slate-200">
-                          {formatBpm(track.bpm)} BPM
-                        </span>
-                        <KeyBadge camelotKey={track.camelotKey} size="xs" />
-                        {track.energy !== null && (
-                          <span className="shrink-0 rounded bg-white/[0.05] px-1.5 py-0.5 font-mono text-[11px] tabular-nums text-slate-400">
-                            E{Math.round(track.energy * 100)}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Quick Deck Load (A / B) + Add to Queue */}
-                    <div className="flex shrink-0 flex-col items-end justify-center gap-1">
-                      {showDeckControls && (
-                        <div className="flex items-center gap-1">
-                          <button
-                            type="button"
-                            onClick={() => handleLoadToDeck('A', track)}
-                            title={`Load "${track.title}" onto Deck A`}
-                            className={`flex h-6 w-6 items-center justify-center rounded-md border font-mono text-[11px] font-bold transition-colors ${FOCUS_RING} ${
-                              onDeckA
-                                ? 'border-deckA bg-deckA/30 text-white shadow-[0_0_8px_rgb(var(--deck-a-rgb)/0.35)]'
-                                : 'border-deckA/40 bg-deckA/10 text-deckA hover:bg-deckA/25 hover:text-white'
-                            }`}
-                          >
-                            A
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleLoadToDeck('B', track)}
-                            title={`Load "${track.title}" onto Deck B`}
-                            className={`flex h-6 w-6 items-center justify-center rounded-md border font-mono text-[11px] font-bold transition-colors ${FOCUS_RING} ${
-                              onDeckB
-                                ? 'border-deckB bg-deckB/30 text-white shadow-[0_0_8px_rgb(var(--deck-b-rgb)/0.35)]'
-                                : 'border-deckB/40 bg-deckB/10 text-deckB hover:bg-deckB/25 hover:text-white'
-                            }`}
-                          >
-                            B
-                          </button>
-                        </div>
-                      )}
-
-                      <button
-                        type="button"
-                        onClick={() => handleAddToQueue(track)}
-                        title={`Add "${track.title}" to Up Next queue`}
-                        className={`inline-flex items-center gap-1 rounded-md border text-[11px] font-medium transition-colors ${FOCUS_RING} ${
-                          showDeckControls ? 'h-5 px-1.5' : 'h-6 px-2'
-                        } ${
-                          wasQueued
-                            ? 'border-emerald-400/50 bg-emerald-500/20 text-emerald-200'
-                            : 'border-white/10 bg-[#0B0D13] text-slate-300 hover:border-accent/45 hover:bg-accent/15 hover:text-white'
-                        }`}
-                      >
-                        {wasQueued ? (
-                          <>
-                            <Check className="h-3 w-3" />
-                            <span>Added</span>
-                          </>
-                        ) : (
-                          <>
-                            <ListPlus className="h-3 w-3" />
-                            <span>Queue</span>
-                          </>
-                        )}
-                      </button>
-                    </div>
-                  </div>
-                )
-              })}
-            </div>
-          )}
-        </div>
-      )}
+          </div>
+        )}
+      </div>
     </div>
   )
 }

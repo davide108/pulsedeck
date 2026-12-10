@@ -6,6 +6,7 @@ import {
   type FormEvent,
   type ReactNode
 } from 'react'
+import * as Dialog from '@radix-ui/react-dialog'
 import {
   AlertTriangle,
   Check,
@@ -60,7 +61,7 @@ const EMPTY_DRAFT: MetadataDraft = {
 }
 
 const INPUT_CLASS =
-  'h-9 w-full rounded-xl border border-white/10 bg-black/35 px-3 text-xs text-white placeholder:text-slate-500 focus:border-accent/60 focus:bg-black/50 focus:outline-none transition-colors'
+  'h-9 w-full rounded-xl border border-white/10 bg-surfaceInset px-3 text-xs text-white placeholder:text-slate-400 focus:border-accent/60 transition-colors'
 const LABEL_CLASS =
   'mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-slate-300'
 
@@ -210,19 +211,6 @@ export function TrackInfoModal() {
   }, [editingTrack, loadTechInfo])
 
   useEffect(() => {
-    if (!isOpen) return
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault()
-        e.stopPropagation()
-        closeTrackInfo()
-      }
-    }
-    window.addEventListener('keydown', handleKeyDown, true)
-    return () => window.removeEventListener('keydown', handleKeyDown, true)
-  }, [isOpen, closeTrackInfo])
-
-  useEffect(() => {
     return () => {
       if (copyTimerRef.current) {
         clearTimeout(copyTimerRef.current)
@@ -230,7 +218,16 @@ export function TrackInfoModal() {
     }
   }, [])
 
-  if (!editingTrack) return null
+  if (!editingTrack) {
+    return (
+      <Dialog.Root
+        open={false}
+        onOpenChange={(open) => {
+          if (!open) closeTrackInfo()
+        }}
+      />
+    )
+  }
 
   const isBusy = isSaving || isReloading || isUpdatingCover
   const previewCamelot = parseKeyToCamelot(draft.key)
@@ -514,75 +511,79 @@ export function TrackInfoModal() {
   }
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-md"
-      onClick={closeTrackInfo}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="track-info-modal-title"
+    <Dialog.Root
+      open={isOpen}
+      onOpenChange={(open) => {
+        if (!open) closeTrackInfo()
+      }}
     >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className="glass-elevated flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-white/10 shadow-2xl"
-      >
-        {/* Modal Header */}
-        <div className="flex items-center justify-between gap-4 border-b border-white/[0.08] bg-surface/60 px-6 py-4">
-          <div className="flex min-w-0 items-center gap-3">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-accent/35 bg-accent/20 text-accentGlow shadow-glow">
-              <Disc3 className="h-4 w-4" />
-            </div>
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2
-                  id="track-info-modal-title"
-                  className="truncate text-sm font-bold tracking-tight text-white"
-                >
-                  Track Info &amp; Metadata Editor
-                </h2>
-                {editingTrack.metadataEditedAt != null && (
-                  <span
-                    title={`Edited ${new Date(editingTrack.metadataEditedAt).toLocaleString()}`}
-                    className="inline-flex items-center gap-1 rounded-full border border-accent/40 bg-accent/20 px-2 py-0.5 text-[10px] font-semibold text-accentGlow"
-                  >
-                    <Sparkles className="h-2.5 w-2.5" />
-                    <span>Custom Edits Saved</span>
-                  </span>
-                )}
-                {isFileMissing && (
-                  <span className="inline-flex items-center gap-1 rounded-full border border-rose-500/40 bg-rose-500/15 px-2 py-0.5 text-[10px] font-semibold text-rose-300">
-                    <AlertTriangle className="h-2.5 w-2.5" />
-                    <span>Missing File</span>
-                  </span>
-                )}
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/75" />
+        <Dialog.Content
+          aria-modal="true"
+          onEscapeKeyDown={(e) => e.stopPropagation()}
+          className="fixed left-1/2 top-1/2 z-50 -translate-x-1/2 -translate-y-1/2 flex max-h-[90vh] w-[calc(100vw-2rem)] max-w-4xl flex-col overflow-hidden rounded-2xl border border-white/[0.14] bg-surface2 shadow-2xl focus-visible:outline-none"
+        >
+          {/* Modal Header */}
+          <div className="flex items-center justify-between gap-4 border-b border-white/[0.08] bg-surface1 px-6 py-4">
+            <div className="flex min-w-0 items-center gap-3">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-accent/35 bg-accent/20 text-accentGlow shadow-glow">
+                <Disc3 className="h-4 w-4" />
               </div>
-              <p className="truncate text-[11px] text-slate-400">
-                {editingTrack.artist} — {editingTrack.title}
-              </p>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Dialog.Title asChild>
+                    <h2 className="truncate text-sm font-bold tracking-tight text-white">
+                      Track Info &amp; Metadata Editor
+                    </h2>
+                  </Dialog.Title>
+                  {editingTrack.metadataEditedAt != null && (
+                    <span
+                      title={`Edited ${new Date(editingTrack.metadataEditedAt).toLocaleString()}`}
+                      className="inline-flex items-center gap-1 rounded-full border border-accent/40 bg-accent/20 px-2 py-0.5 text-[11px] font-semibold text-accentGlow"
+                    >
+                      <Sparkles className="h-2.5 w-2.5" />
+                      <span>Custom Edits Saved</span>
+                    </span>
+                  )}
+                  {isFileMissing && (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-rose-500/40 bg-rose-500/15 px-2 py-0.5 text-[11px] font-semibold text-rose-300">
+                      <AlertTriangle className="h-2.5 w-2.5" />
+                      <span>Missing File</span>
+                    </span>
+                  )}
+                </div>
+                <Dialog.Description asChild>
+                  <p className="truncate text-[11px] text-slate-400">
+                    {editingTrack.artist} — {editingTrack.title}
+                  </p>
+                </Dialog.Description>
+              </div>
             </div>
+
+            <Dialog.Close asChild>
+              <button
+                type="button"
+                aria-label="Close Track Info"
+                title="Close (Esc)"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-white/[0.04] text-slate-400 hover:bg-white/10 hover:text-white transition-colors"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </Dialog.Close>
           </div>
 
-          <button
-            type="button"
-            onClick={closeTrackInfo}
-            aria-label="Close Track Info"
-            title="Close (Esc)"
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-white/[0.04] text-slate-400 hover:bg-white/10 hover:text-white transition-colors"
+          {/* Scrollable Two-Column Content */}
+          <form
+            noValidate
+            onSubmit={(e) => void handleSubmit(e)}
+            className="flex flex-1 flex-col overflow-hidden"
           >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-
-        {/* Scrollable Two-Column Content */}
-        <form
-          noValidate
-          onSubmit={(e) => void handleSubmit(e)}
-          className="flex flex-1 flex-col overflow-hidden"
-        >
-          <div className="grid flex-1 grid-cols-1 gap-6 overflow-y-auto p-6 lg:grid-cols-[320px_1fr]">
-            {/* Left Column: Cover & Technical File Inspection */}
-            <div className="space-y-4">
-              {/* Cover Artwork Card */}
-              <div className="glass-panel flex flex-col items-center rounded-2xl p-4">
+            <div className="grid flex-1 grid-cols-1 gap-6 overflow-y-auto p-6 lg:grid-cols-[320px_1fr]">
+              {/* Left Column: Cover & Technical File Inspection */}
+              <div className="space-y-4">
+                {/* Cover Artwork Card */}
+                <div className="flex flex-col items-center rounded-2xl border border-white/[0.08] bg-surface1 p-4">
                 <div className="relative">
                   <div
                     className="absolute -inset-2 rounded-2xl opacity-35 blur-xl"
@@ -650,15 +651,15 @@ export function TrackInfoModal() {
               </div>
 
               {/* File Path Card */}
-              <div className="glass-panel rounded-2xl p-3.5 space-y-2">
+              <div className="rounded-2xl border border-white/[0.08] bg-surface1 p-3.5 space-y-2">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-300">
                     File Path
                   </span>
                   <button
                     type="button"
                     onClick={() => void handleCopyPath()}
-                    className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[10px] font-medium text-slate-300 hover:bg-white/10 hover:text-white transition-colors"
+                    className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[11px] font-medium text-slate-300 hover:bg-white/10 hover:text-white transition-colors"
                   >
                     {copiedPath ? (
                       <>
@@ -673,28 +674,28 @@ export function TrackInfoModal() {
                     )}
                   </button>
                 </div>
-                <p className="break-all select-all rounded-lg border border-white/[0.06] bg-black/30 px-2.5 py-2 font-mono text-[11px] leading-relaxed text-slate-300">
+                <p className="break-all select-all rounded-lg border border-white/[0.06] bg-surfaceInset px-2.5 py-2 font-mono text-[11px] leading-relaxed text-slate-300">
                   {displayPath}
                 </p>
               </div>
 
               {/* Technical Inspection Card */}
-              <div className="glass-panel rounded-2xl p-3.5 space-y-3">
+              <div className="rounded-2xl border border-white/[0.08] bg-surface1 p-3.5 space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-300">
                       Technical File Details
                     </span>
                     {isInspecting && <Loader2 className="h-3 w-3 animate-spin text-accentGlow" />}
                   </div>
                   <div className="flex items-center gap-1.5">
                     {techInfo?.lossless === true && (
-                      <span className="rounded-full border border-emerald-500/40 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
+                      <span className="rounded-full border border-emerald-500/40 bg-emerald-500/15 px-2 py-0.5 text-[11px] font-semibold text-emerald-300">
                         Lossless
                       </span>
                     )}
                     {techInfo?.hasEmbeddedLyrics && (
-                      <span className="rounded-full border border-white/15 bg-white/[0.06] px-2 py-0.5 text-[10px] font-medium text-slate-300">
+                      <span className="rounded-full border border-white/15 bg-white/[0.06] px-2 py-0.5 text-[11px] font-medium text-slate-300">
                         Embedded Lyrics
                       </span>
                     )}
@@ -704,7 +705,7 @@ export function TrackInfoModal() {
                 <dl className="grid grid-cols-2 gap-x-3 gap-y-2.5 text-xs">
                   {techRows.map((row) => (
                     <div key={row.label} className={row.span === 2 ? 'col-span-2' : undefined}>
-                      <dt className="text-[10px] uppercase tracking-wider text-slate-500">
+                      <dt className="text-[11px] uppercase tracking-wider text-slate-400">
                         {row.label}
                       </dt>
                       <dd className="mt-0.5 truncate text-xs text-slate-200">{row.value}</dd>
@@ -750,7 +751,7 @@ export function TrackInfoModal() {
                         {parsedArtists.map((artist) => (
                           <span
                             key={artist}
-                            className="rounded-md border border-white/10 bg-white/[0.04] px-1.5 py-0.5 text-[10px] text-slate-300"
+                            className="rounded-md border border-white/10 bg-white/[0.04] px-1.5 py-0.5 text-[11px] text-slate-300"
                           >
                             {artist}
                           </span>
@@ -846,7 +847,7 @@ export function TrackInfoModal() {
                     >
                       <span>BPM (30–300)</span>
                       {editingTrack.bpmSource && (
-                        <span className="text-[9px] font-normal text-slate-500">
+                        <span className="text-[11px] font-normal text-slate-400">
                           {editingTrack.bpmSource}
                         </span>
                       )}
@@ -872,7 +873,7 @@ export function TrackInfoModal() {
                   >
                     <span>Musical / Camelot Key</span>
                     {editingTrack.keySource && (
-                      <span className="text-[9px] font-normal text-slate-500">
+                      <span className="text-[11px] font-normal text-slate-400">
                         source: {editingTrack.keySource}
                       </span>
                     )}
@@ -886,8 +887,8 @@ export function TrackInfoModal() {
                       placeholder="e.g. Am, F#m, 8A, or 1m"
                       className={`${INPUT_CLASS} flex-1 font-mono`}
                     />
-                    <div className="flex shrink-0 items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-2.5 py-1.5">
-                      <span className="text-[10px] uppercase tracking-wider text-slate-500">
+                    <div className="flex shrink-0 items-center gap-2 rounded-xl border border-white/10 bg-surfaceInset px-2.5 py-1.5">
+                      <span className="text-[11px] uppercase tracking-wider text-slate-400">
                         Camelot
                       </span>
                       <KeyBadge
@@ -898,7 +899,7 @@ export function TrackInfoModal() {
                       />
                     </div>
                   </div>
-                  <p className="mt-1.5 text-[11px] text-slate-500">
+                  <p className="mt-1.5 text-[11px] text-slate-400">
                     {draft.key.trim() && !previewCamelot ? (
                       <span className="text-amber-300">
                         Unrecognized key format — try Musical (Am, C#m, Eb), Camelot (8A, 12B), or
@@ -929,7 +930,7 @@ export function TrackInfoModal() {
           </div>
 
           {/* Modal Footer */}
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.08] bg-surface/60 px-6 py-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.08] bg-surface1 px-6 py-3.5">
             <span className="text-[11px] text-slate-400">
               {editingTrack.metadataEditedAt != null
                 ? `Last edited ${new Date(editingTrack.metadataEditedAt).toLocaleString()}`
@@ -937,14 +938,15 @@ export function TrackInfoModal() {
             </span>
 
             <div className="flex items-center gap-2.5">
-              <button
-                type="button"
-                onClick={closeTrackInfo}
-                disabled={isSaving}
-                className="inline-flex h-9 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] px-4 text-xs font-medium text-slate-200 hover:bg-white/10 hover:text-white disabled:opacity-50 transition-colors"
-              >
-                Cancel
-              </button>
+              <Dialog.Close asChild>
+                <button
+                  type="button"
+                  disabled={isSaving}
+                  className="inline-flex h-9 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] px-4 text-xs font-medium text-slate-200 hover:bg-white/10 hover:text-white disabled:opacity-50 transition-colors"
+                >
+                  Cancel
+                </button>
+              </Dialog.Close>
 
               <button
                 type="submit"
@@ -966,7 +968,8 @@ export function TrackInfoModal() {
             </div>
           </div>
         </form>
-      </div>
-    </div>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   )
 }

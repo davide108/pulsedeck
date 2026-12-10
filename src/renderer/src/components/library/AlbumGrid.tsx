@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
-import { ArrowLeft, Disc, Play } from 'lucide-react'
+import { ArrowDown, ArrowLeft, ArrowUp, Disc, Play } from 'lucide-react'
 import { ArtworkCover } from '@/components/common/ArtworkCover'
 import { FilterBar } from '@/components/library/FilterBar'
 import { TrackTable } from '@/components/library/TrackTable'
@@ -9,11 +9,14 @@ import { usePlayerStore } from '@/store/usePlayerStore'
 import type { TrackRecord } from '@shared/types'
 import { formatDuration } from '@/utils/format'
 
+type AlbumSortBy = 'album' | 'artist' | 'year' | 'added'
+
 interface AlbumGroup {
   key: string
   album: string
   artist: string
   year: number | null
+  latestAddedAt: number
   artworkPath: string | null
   tracks: TrackRecord[]
   totalDuration: number
@@ -32,6 +35,8 @@ export function AlbumGrid() {
   const selectedAlbum = useLibraryStore((s) => s.selectedAlbum)
   const setSelectedAlbum = useLibraryStore((s) => s.setSelectedAlbum)
   const playTrack = usePlayerStore((s) => s.playTrack)
+  const [albumSortBy, setAlbumSortBy] = useState<AlbumSortBy>('album')
+  const [albumSortDir, setAlbumSortDir] = useState<'asc' | 'desc'>('asc')
 
   const albums = useMemo<AlbumGroup[]>(() => {
     const map = new Map<string, AlbumGroup>()
@@ -43,6 +48,7 @@ export function AlbumGrid() {
       if (existing) {
         existing.tracks.push(track)
         existing.totalDuration += track.duration || 0
+        existing.latestAddedAt = Math.max(existing.latestAddedAt, track.addedAt || 0)
         if (!existing.artworkPath && track.artworkPath) {
           existing.artworkPath = track.artworkPath
         }
@@ -55,6 +61,7 @@ export function AlbumGrid() {
           album: albumName,
           artist: artistName,
           year: track.year,
+          latestAddedAt: track.addedAt || 0,
           artworkPath: track.artworkPath,
           tracks: [track],
           totalDuration: track.duration || 0
@@ -68,9 +75,23 @@ export function AlbumGrid() {
         (a, b) => (a.trackNumber ?? 9999) - (b.trackNumber ?? 9999) || a.title.localeCompare(b.title)
       )
     }
-    list.sort((a, b) => a.album.localeCompare(b.album))
+    const dir = albumSortDir === 'asc' ? 1 : -1
+    list.sort((a, b) => {
+      if (albumSortBy === 'artist') {
+        return dir * a.artist.localeCompare(b.artist) || a.album.localeCompare(b.album)
+      }
+      if (albumSortBy === 'year') {
+        const ay = a.year ?? (albumSortDir === 'asc' ? Number.MAX_SAFE_INTEGER : Number.MIN_SAFE_INTEGER)
+        const by = b.year ?? (albumSortDir === 'asc' ? Number.MAX_SAFE_INTEGER : Number.MIN_SAFE_INTEGER)
+        return (ay - by) * dir || a.album.localeCompare(b.album)
+      }
+      if (albumSortBy === 'added') {
+        return (a.latestAddedAt - b.latestAddedAt) * dir || a.album.localeCompare(b.album)
+      }
+      return dir * a.album.localeCompare(b.album)
+    })
     return list
-  }, [tracks])
+  }, [tracks, albumSortBy, albumSortDir])
 
   const activeGroup = useMemo(() => {
     if (!selectedAlbum) return null
@@ -120,6 +141,7 @@ export function AlbumGrid() {
     count: rowCount,
     getScrollElement: () => parentRef.current,
     estimateSize: () => estimatedRowHeight,
+    initialRect: { width: 1024, height: 600 },
     gap: 16,
     overscan: 4
   })
@@ -132,7 +154,7 @@ export function AlbumGrid() {
     return (
       <div className="flex h-full flex-col overflow-hidden">
         {/* Album Detail Banner */}
-        <div className="flex items-center gap-5 border-b border-white/[0.07] bg-surface/50 px-6 py-5 backdrop-blur-md">
+        <div className="flex items-center gap-5 border-b border-white/[0.08] bg-surface1 px-6 py-5">
           <button
             type="button"
             onClick={() => setSelectedAlbum(null)}
@@ -151,7 +173,7 @@ export function AlbumGrid() {
           />
 
           <div className="min-w-0 flex-1">
-            <span className="text-[10px] font-semibold uppercase tracking-widest text-accentGlow">
+            <span className="text-[11px] font-semibold uppercase tracking-widest text-accentGlow">
               Album
             </span>
             <h1 className="mt-0.5 truncate text-xl font-bold text-white">
@@ -184,13 +206,53 @@ export function AlbumGrid() {
 
   return (
     <div className="flex h-full flex-col overflow-hidden">
-      <FilterBar />
+      <FilterBar showColumnPicker={false} />
+
+      <div className="flex items-center justify-between border-b border-white/[0.06] bg-surface1 px-5 py-2 text-xs">
+        <span className="font-mono text-[11px] tabular-nums text-slate-400">
+          {albums.length} {albums.length === 1 ? 'album' : 'albums'}
+        </span>
+        <div className="flex items-center gap-2">
+          <label htmlFor="album-sort-select" className="text-[11px] font-medium text-slate-400">
+            Sort by
+          </label>
+          <select
+            id="album-sort-select"
+            aria-label="Sort albums by"
+            value={albumSortBy}
+            onChange={(e) => {
+              const next = e.target.value as AlbumSortBy
+              setAlbumSortBy(next)
+              setAlbumSortDir(next === 'added' || next === 'year' ? 'desc' : 'asc')
+            }}
+            className="h-7 rounded-lg border border-white/10 bg-surfaceInset px-2.5 text-xs text-slate-200 focus-visible:border-accent/70 focus-visible:outline-none"
+          >
+            <option value="album">Album Title</option>
+            <option value="artist">Artist</option>
+            <option value="year">Release Year</option>
+            <option value="added">Recently Added</option>
+          </select>
+          <button
+            type="button"
+            onClick={() => setAlbumSortDir((d) => (d === 'asc' ? 'desc' : 'asc'))}
+            aria-label="Toggle album sort direction"
+            title={albumSortDir === 'asc' ? 'Ascending' : 'Descending'}
+            className="flex h-7 w-7 items-center justify-center rounded-lg border border-white/10 bg-surfaceInset text-slate-300 hover:bg-white/10 hover:text-white transition-colors"
+          >
+            {albumSortDir === 'asc' ? (
+              <ArrowUp className="h-3.5 w-3.5" />
+            ) : (
+              <ArrowDown className="h-3.5 w-3.5" />
+            )}
+          </button>
+        </div>
+      </div>
 
       {albums.length === 0 ? (
         <div className="flex flex-1 flex-col items-center justify-center p-10 text-center">
-          <Disc className="mb-3 h-10 w-10 text-slate-600" />
+          <Disc className="mb-3 h-10 w-10 text-slate-400" />
           <p className="text-sm font-semibold text-slate-300">No Albums Found</p>
-          <p className="mt-1 text-xs text-slate-500">
+          <p className="mt-1 text-xs text-slate-400">
             Adjust your filters or add a music folder to populate albums.
           </p>
         </div>
@@ -224,42 +286,51 @@ export function AlbumGrid() {
                   {rowAlbums.map((group) => (
                     <div
                       key={group.key}
-                      onClick={() =>
-                        setSelectedAlbum({ album: group.album, artist: group.artist })
-                      }
-                      className="group cursor-pointer rounded-2xl glass-panel p-3 transition-all hover:border-accent/40 hover:bg-white/[0.06]"
+                      className="group relative rounded-2xl border border-white/[0.08] bg-surface1 p-3 transition-all hover:border-accent/40 hover:bg-surface2 focus-within:border-accent/40"
                     >
-                      <div className="relative aspect-square w-full overflow-hidden rounded-xl">
-                        <ArtworkCover
-                          artworkPath={group.artworkPath}
-                          alt={group.album}
-                          className="h-full w-full"
-                          iconClassName="h-10 w-10"
-                          roundedClassName="rounded-xl"
-                        />
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            if (group.tracks[0]) {
-                              void playTrack(group.tracks[0], group.tracks)
-                            }
-                          }}
-                          title={`Play ${group.album}`}
-                          className="absolute right-2.5 bottom-2.5 flex h-10 w-10 translate-y-2 items-center justify-center rounded-full bg-accent text-white opacity-0 shadow-glow transition-all group-hover:translate-y-0 group-hover:opacity-100 hover:scale-105"
-                        >
-                          <Play className="ml-0.5 h-4 w-4" />
-                        </button>
-                      </div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setSelectedAlbum({ album: group.album, artist: group.artist })
+                        }
+                        aria-label={`Open album ${group.album} by ${group.artist}`}
+                        className="block w-full rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                      >
+                        <div className="aspect-square w-full overflow-hidden rounded-xl">
+                          <ArtworkCover
+                            artworkPath={group.artworkPath}
+                            alt={group.album}
+                            className="h-full w-full"
+                            iconClassName="h-10 w-10"
+                            roundedClassName="rounded-xl"
+                          />
+                        </div>
 
-                      <div className="mt-2.5 min-w-0">
-                        <p className="truncate text-xs font-semibold text-white">{group.album}</p>
-                        <p className="mt-0.5 truncate text-[11px] text-slate-400">{group.artist}</p>
-                        <p className="mt-1 font-mono text-[10px] text-slate-500">
-                          {group.tracks.length} {group.tracks.length === 1 ? 'track' : 'tracks'}
-                          {group.year ? ` · ${group.year}` : ''}
-                        </p>
-                      </div>
+                        <div className="mt-2.5 min-w-0">
+                          <p className="truncate text-xs font-semibold text-white">{group.album}</p>
+                          <p className="mt-0.5 truncate text-[11px] text-slate-400">
+                            {group.artist}
+                          </p>
+                          <p className="mt-1 font-mono text-[11px] text-slate-400">
+                            {group.tracks.length} {group.tracks.length === 1 ? 'track' : 'tracks'}
+                            {group.year ? ` · ${group.year}` : ''}
+                          </p>
+                        </div>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (group.tracks[0]) {
+                            void playTrack(group.tracks[0], group.tracks)
+                          }
+                        }}
+                        title={`Play ${group.album}`}
+                        aria-label={`Play ${group.album}`}
+                        className="absolute right-5 bottom-[68px] flex h-10 w-10 translate-y-2 items-center justify-center rounded-full bg-accent text-white opacity-0 shadow-glow transition-all group-hover:translate-y-0 group-hover:opacity-100 focus-visible:translate-y-0 focus-visible:opacity-100 hover:scale-105"
+                      >
+                        <Play className="ml-0.5 h-4 w-4" />
+                      </button>
                     </div>
                   ))}
                 </div>

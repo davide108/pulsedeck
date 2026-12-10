@@ -143,6 +143,17 @@ export function useMediaKeys(): void {
         party.setupModalOpen ||
         party.enlargedQrOpen
 
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        if (library.editingTrack || hasPartyModal) return
+        e.preventDefault()
+        library.toggleCommandPalette()
+        return
+      }
+
+      if (library.commandPaletteOpen) {
+        return
+      }
+
       if (e.key === 'Escape') {
         if (editable && e.target instanceof HTMLElement) {
           e.target.blur()
@@ -183,6 +194,15 @@ export function useMediaKeys(): void {
       }
 
       if (e.ctrlKey || e.metaKey || e.altKey) return
+
+      const inTrackTable =
+        e.target instanceof HTMLElement && Boolean(e.target.closest('[data-track-table]'))
+      if (
+        inTrackTable &&
+        (e.code === 'ArrowUp' || e.code === 'ArrowDown' || e.code === 'Space')
+      ) {
+        return
+      }
 
       const activeDeck = player.telemetry.decks[player.telemetry.activeDeckId]
       const duration = activeDeck.duration || player.activeTrack?.duration || 0

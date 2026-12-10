@@ -46,6 +46,25 @@ export function SpectrumVisualizer({
 
   const reducedEffectsRef = useRef(reducedEffects)
   reducedEffectsRef.current = reducedEffects
+  const osReducedMotionRef = useRef(
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      : false
+  )
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const sync = () => {
+      osReducedMotionRef.current = mq.matches
+    }
+    sync()
+    if (typeof mq.addEventListener === 'function') {
+      mq.addEventListener('change', sync)
+      return () => mq.removeEventListener('change', sync)
+    }
+    return undefined
+  }, [])
 
   const themeColorsRef = useRef({
     accentRgb: readCssRgb('--accent-rgb', '99 102 241'),
@@ -171,8 +190,8 @@ export function SpectrumVisualizer({
       animId = 0
       if (isHidden) return
 
-      const isReduced = reducedEffectsRef.current
-      if (isReduced && lastDrawTime > 0 && now - lastDrawTime < 32) {
+      const isReduced = reducedEffectsRef.current || osReducedMotionRef.current
+      if (isReduced && lastDrawTime > 0 && now - lastDrawTime < 33) {
         animId = requestAnimationFrame(draw)
         return
       }

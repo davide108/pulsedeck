@@ -4,6 +4,7 @@ import { type BrowserWindow, dialog, ipcMain, shell } from 'electron'
 import { IPC_CHANNELS } from '../shared/ipc'
 import type {
   AppSettings,
+  DesktopDownloadInput,
   HotCueIndex,
   LyricsFetchOptions,
   PartyClearScope,
@@ -20,6 +21,7 @@ import type {
   TrackQueryFilter
 } from '../shared/types'
 import type { Repositories } from './db/repositories'
+import type { DesktopDownloadService } from './downloads/desktopDownloadService'
 import type { LyricsService } from './lyrics/lyricsService'
 import type { PartyService } from './party/partyService'
 import type { ArtworkCache } from './scanner/artworkCache'
@@ -59,6 +61,7 @@ export interface IpcHandlerDeps {
   updateService: UpdateService
   partyService: PartyService
   playlistSyncService: PlaylistSyncService
+  desktopDownloadService: DesktopDownloadService
   getMainWindow: () => BrowserWindow | null
   windowController: WindowController
   partyTvController: PartyTvController
@@ -79,6 +82,7 @@ export function registerIpcHandlers(deps: IpcHandlerDeps): void {
     updateService,
     partyService,
     playlistSyncService,
+    desktopDownloadService,
     getMainWindow,
     windowController,
     partyTvController,
@@ -457,4 +461,37 @@ export function registerIpcHandlers(deps: IpcHandlerDeps): void {
     playlistSyncService.startPlaylist(source)
   )
   ipcMain.handle(IPC_CHANNELS.SYNC_STOP, () => playlistSyncService.stop())
+
+  ipcMain.handle(IPC_CHANNELS.DOWNLOADS_SEARCH_ONLINE, (_event, query: string) =>
+    desktopDownloadService.searchOnline(query)
+  )
+  ipcMain.handle(IPC_CHANNELS.DOWNLOADS_START, (_event, input: DesktopDownloadInput) =>
+    desktopDownloadService.startDownload(input)
+  )
+  ipcMain.handle(IPC_CHANNELS.DOWNLOADS_CANCEL, (_event, jobId: string) =>
+    desktopDownloadService.cancelDownload(jobId)
+  )
+  ipcMain.handle(IPC_CHANNELS.DOWNLOADS_CLEAR_FINISHED, () =>
+    desktopDownloadService.clearFinished()
+  )
+  ipcMain.handle(IPC_CHANNELS.DOWNLOADS_GET_JOBS, () => desktopDownloadService.getJobs())
+  ipcMain.handle(IPC_CHANNELS.DOWNLOADS_GET_DEFAULT_FOLDER, () =>
+    desktopDownloadService.getDefaultDownloadDir()
+  )
+  ipcMain.handle(IPC_CHANNELS.DOWNLOADS_PICK_FOLDER, async () => {
+    const result = await openDialog({
+      title: 'Select Permanent Download Folder',
+      properties: ['openDirectory', 'createDirectory']
+    })
+    if (result.canceled || result.filePaths.length === 0) {
+      return null
+    }
+    const chosen = path.resolve(result.filePaths[0])
+    if (desktopDownloadService.isPartyDownloadsPath(chosen)) {
+      throw new Error('Please choose a permanent folder outside temporary Party Downloads.')
+    }
+    const current = repos.settings.getAll().library
+    repos.settings.set('library', { ...current, downloadFolderPath: chosen })
+    return chosen
+  })
 }

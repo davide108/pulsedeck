@@ -18,9 +18,9 @@ export function KeyBadge({
   if (!camelotKey) {
     return (
       <span
-        className={`inline-flex items-center justify-center rounded-md border border-white/10 bg-white/[0.03] text-slate-500 font-mono ${
+        className={`inline-flex items-center justify-center rounded-md border border-white/10 bg-white/[0.03] text-slate-400 font-mono tabular-nums ${
           size === 'xs'
-            ? 'px-1.5 py-0.5 text-[10px]'
+            ? 'px-1.5 py-0.5 text-[11px]'
             : size === 'md'
               ? 'px-2.5 py-1 text-xs'
               : 'px-2 py-0.5 text-[11px]'
@@ -36,14 +36,14 @@ export function KeyBadge({
   const resolvedMusical = camelotToMusicalName(camelotKey) || musicalKey || ''
   const sizeClasses =
     size === 'xs'
-      ? 'px-1.5 py-0.5 text-[10px] gap-1'
+      ? 'px-1.5 py-0.5 text-[11px] gap-1'
       : size === 'md'
         ? 'px-2.5 py-1 text-xs gap-1.5'
         : 'px-2 py-0.5 text-[11px] gap-1'
 
   return (
     <span
-      className={`inline-flex items-center rounded-md font-mono font-semibold tracking-tight select-none transition-colors ${sizeClasses} ${className}`}
+      className={`inline-flex items-center rounded-md font-mono tabular-nums font-semibold tracking-tight select-none transition-colors ${sizeClasses} ${className}`}
       style={{
         color,
         backgroundColor: `${color}1A`,

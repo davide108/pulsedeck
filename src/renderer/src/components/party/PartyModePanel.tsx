@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import * as Dialog from '@radix-ui/react-dialog'
 import {
   AlertCircle,
   Bookmark,
@@ -80,21 +81,10 @@ export function EnlargedQrModal() {
   const session = usePartyStore((s) => s.session)
   const [copiedUrl, setCopiedUrl] = useState(false)
 
-  useEffect(() => {
-    if (!enlargedQrOpen) return
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setEnlargedQrOpen(false)
-      }
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [enlargedQrOpen, setEnlargedQrOpen])
-
-  if (!enlargedQrOpen || !session?.active || !session.qrSvgDataUrl) return null
+  const isOpen = Boolean(enlargedQrOpen && session?.active && session?.qrSvgDataUrl)
 
   const handleCopy = async () => {
-    if (!session.primaryUrl) return
+    if (!session?.primaryUrl) return
     try {
       await navigator.clipboard.writeText(session.primaryUrl)
       setCopiedUrl(true)
@@ -105,71 +95,79 @@ export function EnlargedQrModal() {
   }
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-md"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Party Mode QR Code"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) {
-          setEnlargedQrOpen(false)
-        }
+    <Dialog.Root
+      open={isOpen}
+      onOpenChange={(open) => {
+        if (!open) setEnlargedQrOpen(false)
       }}
     >
-      <div className="glass-panel flex w-full max-w-sm flex-col items-center gap-4 rounded-3xl border border-white/15 bg-[#11131B] p-6 text-center shadow-2xl">
-        <div className="flex w-full items-center justify-between">
-          <div className="flex items-center gap-2">
-            <span className="h-2 w-2 rounded-full bg-emerald-400" />
-            <span className="text-xs font-bold uppercase tracking-wider text-emerald-300">
-              Scan to Join Party
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={() => setEnlargedQrOpen(false)}
-            aria-label="Close QR overlay"
-            className="rounded-lg border border-white/10 bg-white/5 p-1.5 text-slate-400 transition hover:bg-white/10 hover:text-white"
+      {isOpen && session?.qrSvgDataUrl && (
+        <Dialog.Portal>
+          <Dialog.Overlay className="fixed inset-0 z-50 bg-black/80" />
+          <Dialog.Content
+            aria-modal="true"
+            onEscapeKeyDown={(e) => e.stopPropagation()}
+            aria-describedby={undefined}
+            className="fixed left-1/2 top-1/2 z-50 flex max-h-[90vh] w-[calc(100vw-2rem)] max-w-sm -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-4 overflow-y-auto rounded-3xl border border-white/[0.14] bg-surface2 p-6 text-center shadow-2xl focus:outline-none"
           >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
+            <div className="flex w-full items-center justify-between">
+              <div className="flex items-center gap-2">
+                <span className="h-2 w-2 rounded-full bg-emerald-400" />
+                <Dialog.Title asChild>
+                  <span className="text-xs font-bold uppercase tracking-wider text-emerald-300">
+                    Scan to Join Party
+                  </span>
+                </Dialog.Title>
+              </div>
+              <Dialog.Close asChild>
+                <button
+                  type="button"
+                  aria-label="Close QR overlay"
+                  className="rounded-lg border border-white/10 bg-white/5 p-1.5 text-slate-400 transition hover:bg-white/10 hover:text-white"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </Dialog.Close>
+            </div>
 
-        <div className="rounded-2xl bg-white p-4 shadow-xl">
-          <img
-            src={session.qrSvgDataUrl}
-            alt="Party Mode QR Code"
-            className="h-64 w-64 select-none"
-          />
-        </div>
+            <div className="rounded-2xl bg-white p-4 shadow-xl">
+              <img
+                src={session.qrSvgDataUrl}
+                alt="Party Mode QR Code"
+                className="h-64 w-64 select-none"
+              />
+            </div>
 
-        {session.settings.requirePin ? (
-          <div className="inline-flex items-center gap-2 rounded-full border border-accent/40 bg-accent/15 px-4 py-1.5 font-mono text-sm font-bold text-white">
-            <KeyRound className="h-4 w-4 text-accentGlow" />
-            PIN: {session.pin}
-          </div>
-        ) : (
-          <div className="rounded-full border border-white/10 bg-white/5 px-3.5 py-1 text-xs font-medium text-slate-300">
-            Open Room · No PIN Required
-          </div>
-        )}
+            {session.settings.requirePin ? (
+              <div className="inline-flex items-center gap-2 rounded-full border border-accent/40 bg-accent/15 px-4 py-1.5 font-mono text-sm font-bold tabular-nums text-white">
+                <KeyRound className="h-4 w-4 text-accentGlow" />
+                PIN: {session.pin}
+              </div>
+            ) : (
+              <div className="rounded-full border border-white/10 bg-white/5 px-3.5 py-1 text-xs font-medium text-slate-300">
+                Open Room · No PIN Required
+              </div>
+            )}
 
-        {session.primaryUrl && (
-          <div className="flex w-full items-center justify-between gap-2 rounded-xl border border-white/10 bg-black/35 px-3 py-2">
-            <span className="truncate font-mono text-xs text-slate-200">
-              {session.primaryUrl}
-            </span>
-            <button
-              type="button"
-              onClick={() => void handleCopy()}
-              className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-white/10 bg-white/10 px-2.5 py-1 text-xs font-semibold text-white transition hover:bg-white/20"
-            >
-              {copiedUrl ? <Check className="h-3.5 w-3.5 text-emerald-300" /> : <Copy className="h-3.5 w-3.5" />}
-              {copiedUrl ? 'Copied' : 'Copy'}
-            </button>
-          </div>
-        )}
-      </div>
-    </div>
+            {session.primaryUrl && (
+              <div className="flex w-full items-center justify-between gap-2 rounded-xl border border-white/10 bg-black/35 px-3 py-2">
+                <span className="truncate font-mono text-xs text-slate-200">
+                  {session.primaryUrl}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => void handleCopy()}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-white/10 bg-white/10 px-2.5 py-1 text-xs font-semibold text-white transition hover:bg-white/20"
+                >
+                  {copiedUrl ? <Check className="h-3.5 w-3.5 text-emerald-300" /> : <Copy className="h-3.5 w-3.5" />}
+                  {copiedUrl ? 'Copied' : 'Copy'}
+                </button>
+              </div>
+            )}
+          </Dialog.Content>
+        </Dialog.Portal>
+      )}
+    </Dialog.Root>
   )
 }
 
@@ -210,7 +208,13 @@ function ControlTogglePill({
   )
 }
 
-export function PartyModePanel({ className = '' }: { className?: string }) {
+export function PartyModePanel({
+  className = '',
+  mode = 'full'
+}: {
+  className?: string
+  mode?: 'full' | 'inbox-only'
+}) {
   const session = usePartyStore((s) => s.session)
   const isStarting = usePartyStore((s) => s.isStarting)
   const tvModeOpen = usePartyStore((s) => s.tvModeOpen)
@@ -328,319 +332,322 @@ export function PartyModePanel({ className = '' }: { className?: string }) {
 
   return (
     <div className={`flex h-full flex-col overflow-hidden ${className}`}>
-      {/* Live Status & Join Card */}
-      <div className="shrink-0 space-y-2.5 border-b border-white/[0.07] p-3.5">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-2">
-            <div className="flex items-center gap-1.5">
-              <Radio className="h-4 w-4 shrink-0 text-accentGlow" />
-              <span className="text-xs font-bold tracking-wide text-white">
-                Party Mode
+      {mode === 'full' && (
+        <div className="shrink-0 space-y-2.5 border-b border-white/[0.07] p-3.5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-2">
+              <div className="flex items-center gap-1.5">
+                <Radio className="h-4 w-4 shrink-0 text-accentGlow" />
+                <span className="text-xs font-bold tracking-wide text-white">
+                  Party Mode
+                </span>
+              </div>
+
+              {isActive ? (
+                <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/35 bg-emerald-500/15 px-2 py-0.5 text-[11px] font-bold tracking-wider text-emerald-300">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                  LIVE
+                </span>
+              ) : (
+                <span className="inline-flex items-center rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[11px] font-bold tracking-wider text-slate-400">
+                  OFF
+                </span>
+              )}
+
+              <span className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-surfaceInset px-2 py-0.5 font-mono text-[11px] font-medium tabular-nums text-slate-300">
+                <Users className="h-3 w-3 text-slate-400" />
+                {connectedGuests} {connectedGuests === 1 ? 'Guest' : 'Guests'}
               </span>
             </div>
 
             {isActive ? (
-              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/35 bg-emerald-500/15 px-2 py-0.5 text-[11px] font-bold tracking-wider text-emerald-300">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-                LIVE
-              </span>
+              <button
+                type="button"
+                onClick={() => void stopParty()}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-rose-400/40 bg-rose-500/20 px-2.5 py-1.5 text-xs font-semibold text-rose-200 transition hover:bg-rose-500/30"
+              >
+                <Square className="h-3 w-3 fill-current" />
+                Stop Party
+              </button>
             ) : (
-              <span className="inline-flex items-center rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[11px] font-bold tracking-wider text-slate-400">
-                OFF
-              </span>
-            )}
-
-            <span className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-black/30 px-2 py-0.5 text-[11px] font-medium text-slate-300">
-              <Users className="h-3 w-3 text-slate-400" />
-              {connectedGuests} {connectedGuests === 1 ? 'Guest' : 'Guests'}
-            </span>
-          </div>
-
-          {isActive ? (
-            <button
-              type="button"
-              onClick={() => void stopParty()}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-rose-400/40 bg-rose-500/20 px-2.5 py-1.5 text-xs font-semibold text-rose-200 transition hover:bg-rose-500/30"
-            >
-              <Square className="h-3 w-3 fill-current" />
-              Stop Party
-            </button>
-          ) : (
-            <button
-              type="button"
-              disabled={isStarting}
-              onClick={() => void requestStartParty()}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-accent px-3 py-1.5 text-xs font-semibold text-white shadow-glow transition hover:brightness-110 disabled:opacity-55"
-            >
-              {isStarting ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <Play className="h-3.5 w-3.5 fill-current" />
-              )}
-              Start Party Mode
-            </button>
-          )}
-        </div>
-
-        {errorMessage && (
-          <div className="flex items-start justify-between gap-2 rounded-xl border border-rose-400/35 bg-rose-500/15 px-3 py-2 text-[11px] text-rose-200">
-            <div className="flex items-start gap-1.5">
-              <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-              <span>{errorMessage}</span>
-            </div>
-            <button
-              type="button"
-              onClick={clearError}
-              aria-label="Dismiss error"
-              className="shrink-0 text-rose-300 hover:text-white"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          </div>
-        )}
-
-        {/* Active Join QR + URL + PIN Card */}
-        {isActive && session?.primaryUrl && (
-          <div className="flex items-center gap-3 rounded-2xl border border-white/10 bg-black/30 p-3">
-            {session.qrSvgDataUrl && (
               <button
                 type="button"
-                onClick={() => setEnlargedQrOpen(true)}
-                title="Click to enlarge QR code"
-                className="group relative h-24 w-24 shrink-0 overflow-hidden rounded-xl bg-white p-1.5 shadow-lg transition hover:scale-[1.03]"
+                disabled={isStarting}
+                onClick={() => void requestStartParty()}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-accent px-3 py-1.5 text-xs font-semibold text-white shadow-glow transition hover:brightness-110 disabled:opacity-55"
               >
-                <img
-                  src={session.qrSvgDataUrl}
-                  alt="Party Mode QR Code"
-                  className="h-full w-full select-none"
-                />
-                <span className="absolute inset-0 flex items-center justify-center bg-black/45 opacity-0 transition group-hover:opacity-100">
-                  <Maximize2 className="h-4 w-4 text-white" />
-                </span>
-              </button>
-            )}
-
-            <div className="min-w-0 flex-1 space-y-2">
-              <div className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-black/40 px-2.5 py-1.5">
-                <span className="truncate font-mono text-[11px] text-slate-200">
-                  {session.primaryUrl}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => void handleCopyUrl()}
-                  className="inline-flex shrink-0 items-center gap-1 rounded-md border border-white/10 bg-white/10 px-2 py-0.5 text-[11px] font-semibold text-white transition hover:bg-white/20"
-                >
-                  {copiedUrl ? (
-                    <>
-                      <Check className="h-3 w-3 text-emerald-300" />
-                      Copied
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="h-3 w-3" />
-                      Copy
-                    </>
-                  )}
-                </button>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-1.5">
-                {settings.requirePin ? (
-                  <>
-                    <span className="inline-flex items-center gap-1 rounded-lg border border-accent/40 bg-accent/15 px-2.5 py-1 font-mono text-xs font-bold text-white">
-                      <KeyRound className="h-3 w-3 text-accentGlow" />
-                      PIN: {session.pin}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => void regeneratePin()}
-                      title="Regenerate 4-digit PIN"
-                      className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/5 px-2 py-1 text-[11px] font-medium text-slate-300 transition hover:bg-white/10 hover:text-white"
-                    >
-                      <RefreshCw className="h-3 w-3" />
-                      New PIN
-                    </button>
-                  </>
+                {isStarting ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
                 ) : (
-                  <span className="rounded-lg border border-white/10 bg-white/5 px-2 py-1 text-[11px] text-slate-400">
-                    Open Room · No PIN
-                  </span>
+                  <Play className="h-3.5 w-3.5 fill-current" />
                 )}
-              </div>
-            </div>
-          </div>
-        )}
-
-        {isActive && (
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setTvModeOpen(true)}
-              title="Open Party TV Display in a separate window (drag onto a TV or second monitor)"
-              className={`flex flex-1 items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold transition ${
-                tvModeOpen
-                  ? 'border-emerald-400/45 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25'
-                  : 'border-accent/45 bg-accent/15 text-white shadow-glow hover:bg-accent/25'
-              }`}
-            >
-              <Tv className={`h-3.5 w-3.5 ${tvModeOpen ? 'text-emerald-300' : 'text-accentGlow'}`} />
-              <span>{tvModeOpen ? 'Focus Party TV Window' : 'Open TV Window'}</span>
-            </button>
-            {tvModeOpen && (
-              <button
-                type="button"
-                onClick={() => setTvModeOpen(false)}
-                title="Close Party TV Window"
-                className="shrink-0 rounded-xl border border-white/10 bg-white/5 px-2.5 py-2 text-xs font-semibold text-slate-300 transition hover:bg-white/10 hover:text-white"
-              >
-                Close
+                Start Party Mode
               </button>
             )}
           </div>
-        )}
 
-        {!isActive && lastRecap && (
-          <button
-            type="button"
-            onClick={openRecapModal}
-            className="flex w-full items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-left text-[11px] font-medium text-slate-300 transition hover:border-accent/40 hover:bg-accent/10 hover:text-white"
-          >
-            <span className="inline-flex items-center gap-1.5 font-semibold text-slate-200">
-              <Trophy className="h-3.5 w-3.5 text-accentGlow" />
-              View Last Party Recap
-            </span>
-            <span className="font-mono text-[11px] text-slate-400">
-              {lastRecap.totalGuests} {lastRecap.totalGuests === 1 ? 'guest' : 'guests'} ·{' '}
-              {lastRecap.totalRequests} {lastRecap.totalRequests === 1 ? 'req' : 'reqs'}
-            </span>
-          </button>
-        )}
-
-        {/* Collapsible Session Options Disclosure Drawer */}
-        <div className="rounded-xl border border-white/[0.08] bg-black/20">
-          <button
-            type="button"
-            aria-expanded={isOptionsOpen}
-            onClick={() => setOptionsExpandedByUser(!isOptionsOpen)}
-            className="flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left transition hover:bg-white/[0.04]"
-          >
-            <span className="inline-flex shrink-0 items-center gap-1.5 text-[11px] font-semibold text-slate-200">
-              <SlidersHorizontal className="h-3.5 w-3.5 text-accentGlow" />
-              <span>Session Options</span>
-            </span>
-
-            <span className="flex min-w-0 items-center gap-1.5">
-              <span className="truncate rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[11px] font-medium text-slate-400">
-                {optionsSummary}
-              </span>
-              <ChevronDown
-                className={`h-3.5 w-3.5 shrink-0 text-slate-400 transition-transform duration-200 ${
-                  isOptionsOpen ? 'rotate-180' : ''
-                }`}
-              />
-            </span>
-          </button>
-
-          {isOptionsOpen && (
-            <div className="space-y-2 border-t border-white/[0.07] px-2.5 pb-2.5 pt-2">
-              <div className="grid grid-cols-2 gap-1.5">
-                <ControlTogglePill
-                  label="Auto-Approve"
-                  checked={settings.autoApprove}
-                  onClick={() =>
-                    void updatePartySettings({ autoApprove: !settings.autoApprove })
-                  }
-                />
-                <ControlTogglePill
-                  label="Require 4-Digit PIN"
-                  checked={settings.requirePin}
-                  onClick={() =>
-                    void updatePartySettings({ requirePin: !settings.requirePin })
-                  }
-                />
-                <ControlTogglePill
-                  label="Missing Downloads"
-                  checked={settings.allowMissingDownloads}
-                  onClick={() =>
-                    void updatePartySettings({
-                      allowMissingDownloads: !settings.allowMissingDownloads
-                    })
-                  }
-                />
-                <ControlTogglePill
-                  label="Auto-clean Downloads"
-                  checked={settings.autoCleanDownloads}
-                  onClick={() =>
-                    void updatePartySettings({
-                      autoCleanDownloads: !settings.autoCleanDownloads
-                    })
-                  }
-                />
+          {errorMessage && (
+            <div className="flex items-start justify-between gap-2 rounded-xl border border-rose-400/35 bg-rose-500/15 px-3 py-2 text-[11px] text-rose-200">
+              <div className="flex items-start gap-1.5">
+                <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                <span>{errorMessage}</span>
               </div>
+              <button
+                type="button"
+                onClick={clearError}
+                aria-label="Dismiss error"
+                className="shrink-0 text-rose-300 hover:text-white"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          )}
 
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-                <div className="flex items-center gap-1.5">
-                  <span
-                    className={`rounded-md border px-2 py-0.5 font-mono text-[11px] font-semibold ${
-                      tools?.spotdl.available
-                        ? 'border-emerald-400/30 bg-emerald-500/10 text-emerald-300'
-                        : 'border-amber-400/30 bg-amber-500/10 text-amber-200'
-                    }`}
-                  >
-                    spotdl {tools?.spotdl.available ? '✓' : 'Missing'}
-                  </span>
-                  <span
-                    className={`rounded-md border px-2 py-0.5 font-mono text-[11px] font-semibold ${
-                      tools?.ytDlp.available
-                        ? 'border-emerald-400/30 bg-emerald-500/10 text-emerald-300'
-                        : 'border-amber-400/30 bg-amber-500/10 text-amber-200'
-                    }`}
-                  >
-                    yt-dlp {tools?.ytDlp.available ? '✓' : 'Missing'}
-                  </span>
-                </div>
-
+          {/* Active Join QR + URL + PIN Card */}
+          {isActive && session?.primaryUrl && (
+            <div className="flex items-center gap-3 rounded-2xl border border-white/[0.08] bg-surfaceInset p-3">
+              {session.qrSvgDataUrl && (
                 <button
                   type="button"
-                  onClick={() => openSetupModal(false)}
-                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-accentGlow transition hover:text-white"
+                  onClick={() => setEnlargedQrOpen(true)}
+                  title="Click to enlarge QR code"
+                  className="group relative h-24 w-24 shrink-0 overflow-hidden rounded-xl bg-white p-1.5 shadow-lg transition hover:scale-[1.03]"
                 >
-                  <Wrench className="h-3 w-3" />
-                  Tools Setup
+                  <img
+                    src={session.qrSvgDataUrl}
+                    alt="Party Mode QR Code"
+                    className="h-full w-full select-none"
+                  />
+                  <span className="absolute inset-0 flex items-center justify-center bg-black/45 opacity-0 transition group-hover:opacity-100">
+                    <Maximize2 className="h-4 w-4 text-white" />
+                  </span>
                 </button>
-              </div>
+              )}
 
-              {downloadedFilesCount > 0 && (
-                <div className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-black/25 px-2.5 py-1.5 text-[11px]">
-                  <span className="text-slate-400">
-                    {downloadedFilesCount} temporary party{' '}
-                    {downloadedFilesCount === 1 ? 'download' : 'downloads'}
+              <div className="min-w-0 flex-1 space-y-2">
+                <div className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-surface0 px-2.5 py-1.5">
+                  <span className="truncate font-mono text-[11px] text-slate-200">
+                    {session.primaryUrl}
                   </span>
                   <button
                     type="button"
-                    onClick={() => void cleanDownloads()}
-                    className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/5 px-2 py-0.5 text-[11px] font-medium text-slate-200 transition hover:bg-white/15"
+                    onClick={() => void handleCopyUrl()}
+                    className="inline-flex shrink-0 items-center gap-1 rounded-md border border-white/10 bg-white/10 px-2 py-0.5 text-[11px] font-semibold text-white transition hover:bg-white/20"
                   >
-                    <Trash2 className="h-3 w-3" />
-                    Clean Downloads
+                    {copiedUrl ? (
+                      <>
+                        <Check className="h-3 w-3 text-emerald-300" />
+                        Copied
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-3 w-3" />
+                        Copy
+                      </>
+                    )}
                   </button>
                 </div>
+
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {settings.requirePin ? (
+                    <>
+                      <span className="inline-flex items-center gap-1 rounded-lg border border-accent/40 bg-accent/15 px-2.5 py-1 font-mono text-xs font-bold tabular-nums text-white">
+                        <KeyRound className="h-3 w-3 text-accentGlow" />
+                        PIN: {session.pin}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => void regeneratePin()}
+                        title="Regenerate 4-digit PIN"
+                        className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/5 px-2 py-1 text-[11px] font-medium text-slate-300 transition hover:bg-white/10 hover:text-white"
+                      >
+                        <RefreshCw className="h-3 w-3" />
+                        New PIN
+                      </button>
+                    </>
+                  ) : (
+                    <span className="rounded-lg border border-white/10 bg-white/5 px-2 py-1 text-[11px] text-slate-400">
+                      Open Room · No PIN
+                    </span>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {isActive && (
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setTvModeOpen(true)}
+                title="Open Party TV Display in a separate window (drag onto a TV or second monitor)"
+                className={`flex flex-1 items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold transition ${
+                  tvModeOpen
+                    ? 'border-emerald-400/45 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25'
+                    : 'border-accent/45 bg-accent/15 text-white shadow-glow hover:bg-accent/25'
+                }`}
+              >
+                <Tv className={`h-3.5 w-3.5 ${tvModeOpen ? 'text-emerald-300' : 'text-accentGlow'}`} />
+                <span>{tvModeOpen ? 'Focus Party TV Window' : 'Open TV Window'}</span>
+              </button>
+              {tvModeOpen && (
+                <button
+                  type="button"
+                  onClick={() => setTvModeOpen(false)}
+                  title="Close Party TV Window"
+                  className="shrink-0 rounded-xl border border-white/10 bg-white/5 px-2.5 py-2 text-xs font-semibold text-slate-300 transition hover:bg-white/10 hover:text-white"
+                >
+                  Close
+                </button>
               )}
             </div>
           )}
+
+          {!isActive && lastRecap && (
+            <button
+              type="button"
+              onClick={openRecapModal}
+              className="flex w-full items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-left text-[11px] font-medium text-slate-300 transition hover:border-accent/40 hover:bg-accent/10 hover:text-white"
+            >
+              <span className="inline-flex items-center gap-1.5 font-semibold text-slate-200">
+                <Trophy className="h-3.5 w-3.5 text-accentGlow" />
+                View Last Party Recap
+              </span>
+              <span className="font-mono text-[11px] tabular-nums text-slate-400">
+                {lastRecap.totalGuests} {lastRecap.totalGuests === 1 ? 'guest' : 'guests'} ·{' '}
+                {lastRecap.totalRequests} {lastRecap.totalRequests === 1 ? 'req' : 'reqs'}
+              </span>
+            </button>
+          )}
+
+          {/* Collapsible Session Options Disclosure Drawer */}
+          <div className="rounded-xl border border-white/[0.08] bg-surfaceInset">
+            <button
+              type="button"
+              aria-expanded={isOptionsOpen}
+              onClick={() => setOptionsExpandedByUser(!isOptionsOpen)}
+              className="flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left transition hover:bg-white/[0.04]"
+            >
+              <span className="inline-flex shrink-0 items-center gap-1.5 text-[11px] font-semibold text-slate-200">
+                <SlidersHorizontal className="h-3.5 w-3.5 text-accentGlow" />
+                <span>Session Options</span>
+              </span>
+
+              <span className="flex min-w-0 items-center gap-1.5">
+                <span className="truncate rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[11px] font-medium text-slate-400">
+                  {optionsSummary}
+                </span>
+                <ChevronDown
+                  className={`h-3.5 w-3.5 shrink-0 text-slate-400 transition-transform duration-200 ${
+                    isOptionsOpen ? 'rotate-180' : ''
+                  }`}
+                />
+              </span>
+            </button>
+
+            {isOptionsOpen && (
+              <div className="space-y-2 border-t border-white/[0.07] px-2.5 pb-2.5 pt-2">
+                <div className="grid grid-cols-2 gap-1.5">
+                  <ControlTogglePill
+                    label="Auto-Approve"
+                    checked={settings.autoApprove}
+                    onClick={() =>
+                      void updatePartySettings({ autoApprove: !settings.autoApprove })
+                    }
+                  />
+                  <ControlTogglePill
+                    label="Require 4-Digit PIN"
+                    checked={settings.requirePin}
+                    onClick={() =>
+                      void updatePartySettings({ requirePin: !settings.requirePin })
+                    }
+                  />
+                  <ControlTogglePill
+                    label="Missing Downloads"
+                    checked={settings.allowMissingDownloads}
+                    onClick={() =>
+                      void updatePartySettings({
+                        allowMissingDownloads: !settings.allowMissingDownloads
+                      })
+                    }
+                  />
+                  <ControlTogglePill
+                    label="Auto-clean Downloads"
+                    checked={settings.autoCleanDownloads}
+                    onClick={() =>
+                      void updatePartySettings({
+                        autoCleanDownloads: !settings.autoCleanDownloads
+                      })
+                    }
+                  />
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                  <div className="flex items-center gap-1.5">
+                    <span
+                      className={`rounded-md border px-2 py-0.5 font-mono text-[11px] font-semibold ${
+                        tools?.spotdl.available
+                          ? 'border-emerald-400/30 bg-emerald-500/10 text-emerald-300'
+                          : 'border-amber-400/30 bg-amber-500/10 text-amber-200'
+                      }`}
+                    >
+                      spotdl {tools?.spotdl.available ? '✓' : 'Missing'}
+                    </span>
+                    <span
+                      className={`rounded-md border px-2 py-0.5 font-mono text-[11px] font-semibold ${
+                        tools?.ytDlp.available
+                          ? 'border-emerald-400/30 bg-emerald-500/10 text-emerald-300'
+                          : 'border-amber-400/30 bg-amber-500/10 text-amber-200'
+                      }`}
+                    >
+                      yt-dlp {tools?.ytDlp.available ? '✓' : 'Missing'}
+                    </span>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => openSetupModal(false)}
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-accentGlow transition hover:text-white"
+                  >
+                    <Wrench className="h-3 w-3" />
+                    Tools Setup
+                  </button>
+                </div>
+
+                {downloadedFilesCount > 0 && (
+                  <div className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-surface0 px-2.5 py-1.5 text-[11px]">
+                    <span className="tabular-nums text-slate-400">
+                      {downloadedFilesCount} temporary party{' '}
+                      {downloadedFilesCount === 1 ? 'download' : 'downloads'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => void cleanDownloads()}
+                      className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/5 px-2 py-0.5 text-[11px] font-medium text-slate-200 transition hover:bg-white/15"
+                    >
+                      <Trash2 className="h-3 w-3" />
+                      Clean Downloads
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Guest Requests Inbox */}
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-white/[0.07] px-3.5 py-2.5">
-          <div className="flex items-center gap-1">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] px-3.5 py-2.5">
+          <div className="flex items-center gap-1" role="tablist" aria-label="Guest request filters">
             <button
               type="button"
+              role="tab"
+              aria-selected={filter === 'pending'}
               onClick={() => setFilter('pending')}
-              className={`rounded-lg px-2 py-1 text-[11px] font-semibold transition ${
+              className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold tabular-nums transition ${
                 filter === 'pending'
-                  ? 'bg-accent text-white shadow-glow'
+                  ? 'border-b-2 border-accent bg-accent/15 text-white'
                   : 'text-slate-400 hover:bg-white/[0.05] hover:text-slate-200'
               }`}
             >
@@ -648,43 +655,51 @@ export function PartyModePanel({ className = '' }: { className?: string }) {
             </button>
             <button
               type="button"
+              role="tab"
+              aria-selected={filter === 'history'}
               onClick={() => setFilter('history')}
-              className={`rounded-lg px-2 py-1 text-[11px] font-semibold transition ${
+              className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold tabular-nums transition ${
                 filter === 'history'
-                  ? 'bg-accent text-white shadow-glow'
+                  ? 'border-b-2 border-accent bg-accent/15 text-white'
                   : 'text-slate-400 hover:bg-white/[0.05] hover:text-slate-200'
               }`}
             >
-              Queued / History
+              Queued / History ({historyRequests.length})
             </button>
             <button
               type="button"
+              role="tab"
+              aria-selected={filter === 'bookmarks'}
               onClick={() => setFilter('bookmarks')}
-              className={`rounded-lg px-2 py-1 text-[11px] font-semibold transition ${
+              className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold tabular-nums transition ${
                 filter === 'bookmarks'
-                  ? 'bg-accent text-white shadow-glow'
+                  ? 'border-b-2 border-accent bg-accent/15 text-white'
                   : 'text-slate-400 hover:bg-white/[0.05] hover:text-slate-200'
               }`}
             >
-              Bookmarks
+              Bookmarks ({bookmarkedRequests.length})
             </button>
           </div>
 
           <button
             type="button"
-            disabled={!hasResolvedHistory && bookmarkedRequests.length === 0}
+            disabled={
+              filter === 'bookmarks'
+                ? bookmarkedRequests.length === 0
+                : !hasResolvedHistory
+            }
             onClick={() =>
               void clearRequests(filter === 'bookmarks' ? 'bookmarks' : 'resolved')
             }
             className="text-[11px] font-medium text-slate-400 transition hover:text-white disabled:pointer-events-none disabled:opacity-40"
           >
-            Clear Resolved
+            {filter === 'bookmarks' ? 'Clear Bookmarks' : 'Clear Resolved'}
           </button>
         </div>
 
         <div className="flex-1 space-y-2 overflow-y-auto p-3.5">
           {visibleRequests.length === 0 ? (
-            <div className="flex h-full min-h-[140px] flex-col items-center justify-center rounded-2xl border border-dashed border-white/10 bg-black/15 px-4 py-6 text-center">
+            <div className="flex h-full min-h-[140px] flex-col items-center justify-center rounded-2xl border border-dashed border-white/10 bg-surfaceInset px-4 py-6 text-center">
               <p className="text-xs font-medium text-slate-300">
                 {filter === 'pending'
                   ? isActive
@@ -716,35 +731,35 @@ export function PartyModePanel({ className = '' }: { className?: string }) {
               return (
                 <div
                   key={req.id}
-                  className="space-y-2 rounded-xl border border-white/10 bg-black/25 p-3"
+                  data-party-request-row={req.id}
+                  className="space-y-2 rounded-xl border border-white/[0.08] bg-surfaceInset px-3 py-2.5 transition-colors hover:border-white/[0.14]"
                 >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="min-w-0 flex-1">
                       <div className="truncate text-xs font-semibold text-white">
                         {req.title}
+                        {req.artist ? ` — ${req.artist}` : ''}
                       </div>
                       <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-400">
-                        <span className="truncate">
-                          {req.artist || 'Unknown Artist'}
-                        </span>
-                        <span>·</span>
                         <span className="font-medium text-slate-300">
                           @{req.guestName}
                         </span>
-                        {req.voteCount > 0 && (
-                          <span className="rounded border border-accent/30 bg-accent/15 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-slate-100">
-                            ▲ {req.voteCount}
-                          </span>
-                        )}
                       </div>
                     </div>
 
-                    <div className="flex shrink-0 items-center gap-1">
+                    <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                      {req.voteCount > 0 && (
+                        <span className="inline-flex items-center gap-1 rounded-md border border-white/[0.1] bg-surface2 px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-slate-100">
+                          ▲ {req.voteCount}
+                        </span>
+                      )}
+
                       <span
                         className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${sourceInfo.className}`}
                       >
                         {sourceInfo.label}
                       </span>
+
                       {historyBadge && (
                         <span
                           className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${historyBadge.className}`}
@@ -752,27 +767,28 @@ export function PartyModePanel({ className = '' }: { className?: string }) {
                           {historyBadge.label}
                         </span>
                       )}
+
+                      {isPending && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => void moderateRequest(req.id, 'approve')}
+                            className="rounded-lg border border-emerald-400/40 bg-emerald-500/20 px-2.5 py-1 text-[11px] font-semibold text-emerald-200 transition hover:bg-emerald-500/30"
+                          >
+                            Accept
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void moderateRequest(req.id, 'dismiss')}
+                            className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-[11px] font-medium text-slate-300 transition hover:border-rose-400/35 hover:bg-rose-500/15 hover:text-rose-200"
+                          >
+                            <X className="h-3 w-3" />
+                            Dismiss
+                          </button>
+                        </>
+                      )}
                     </div>
                   </div>
-
-                  {isPending && (
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => void moderateRequest(req.id, 'approve')}
-                        className="flex-1 rounded-lg border border-emerald-400/40 bg-emerald-500/20 py-1.5 text-xs font-semibold text-emerald-200 transition hover:bg-emerald-500/30"
-                      >
-                        Accept
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void moderateRequest(req.id, 'dismiss')}
-                        className="rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium text-slate-300 transition hover:border-rose-400/35 hover:bg-rose-500/15 hover:text-rose-200"
-                      >
-                        Dismiss
-                      </button>
-                    </div>
-                  )}
 
                   {isDownloading && (
                     <div className="flex items-center gap-2 rounded-lg border border-accent/30 bg-accent/10 px-2.5 py-1.5 text-[11px] text-slate-200">
@@ -842,8 +858,6 @@ export function PartyModePanel({ className = '' }: { className?: string }) {
           )}
         </div>
       </div>
-
-      <EnlargedQrModal />
     </div>
   )
 }

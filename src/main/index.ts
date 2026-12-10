@@ -21,6 +21,7 @@ import type {
 } from '../shared/types'
 import { createDatabase } from './db/database'
 import { createRepositories, type Repositories } from './db/repositories'
+import { DesktopDownloadService } from './downloads/desktopDownloadService'
 import {
   registerIpcHandlers,
   type PartyTvController,
@@ -531,6 +532,18 @@ if (gotSingleInstanceLock) {
       }
     })
 
+    const desktopDownloadService = new DesktopDownloadService({
+      userDataDir,
+      defaultMusicDir: app.getPath('music'),
+      repos,
+      scanner,
+      watcher,
+      onJobsChanged: (jobs) => {
+        sendToRenderer(IPC_CHANNELS.EVENT_DOWNLOAD_JOBS, jobs)
+      },
+      onTracksChanged: emitTracksChanged
+    })
+
     const partyTvController: PartyTvController = {
       openTvWindow: () => openPartyTvWindow(),
       closeTvWindow: () => closePartyTvWindow(),
@@ -643,6 +656,7 @@ if (gotSingleInstanceLock) {
       updateService,
       partyService,
       playlistSyncService,
+      desktopDownloadService,
       getMainWindow: () => mainWindow,
       windowController,
       partyTvController,
@@ -689,6 +703,7 @@ if (gotSingleInstanceLock) {
         tracksChangedTimer = null
       }
       closePartyTvWindow()
+      desktopDownloadService.dispose()
       await playlistSyncService.shutdown()
       await partyService.shutdown()
       await watcher.closeAll()

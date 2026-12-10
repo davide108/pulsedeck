@@ -1,13 +1,15 @@
-import { Suspense, lazy, useEffect, useState } from 'react'
+import { Suspense, lazy, useEffect } from 'react'
 import { AlertCircle, Info, X } from 'lucide-react'
-import type { DjPanelTab } from '@/components/player/AutoDjQueuePanel'
+import { MotionConfig } from 'motion/react'
 import { Sidebar } from '@/components/layout/Sidebar'
 import { TitleBar } from '@/components/layout/TitleBar'
 import { FilterBar } from '@/components/library/FilterBar'
+import { OnlineSearchResults } from '@/components/library/OnlineSearchResults'
 import { TrackTable } from '@/components/library/TrackTable'
 import { PlayerBar } from '@/components/player/PlayerBar'
 import { useDynamicTheme } from '@/hooks/useDynamicTheme'
 import { useMediaKeys } from '@/hooks/useMediaKeys'
+import { useDownloadStore } from '@/store/useDownloadStore'
 import { useLibraryStore } from '@/store/useLibraryStore'
 import { usePartyStore } from '@/store/usePartyStore'
 import { usePlayerStore } from '@/store/usePlayerStore'
@@ -21,8 +23,14 @@ const AlbumGrid = lazy(() =>
 const ArtistView = lazy(() =>
   import('@/components/library/ArtistView').then((m) => ({ default: m.ArtistView }))
 )
-const FolderManager = lazy(() =>
-  import('@/components/library/FolderManager').then((m) => ({ default: m.FolderManager }))
+const CrateView = lazy(() =>
+  import('@/components/crate/CrateView').then((m) => ({ default: m.CrateView }))
+)
+const ListenRightDrawer = lazy(() =>
+  import('@/components/player/ListenRightDrawer').then((m) => ({ default: m.ListenRightDrawer }))
+)
+const PartyHubView = lazy(() =>
+  import('@/components/party/PartyHubView').then((m) => ({ default: m.PartyHubView }))
 )
 const PlaylistView = lazy(() =>
   import('@/components/library/PlaylistView').then((m) => ({ default: m.PlaylistView }))
@@ -54,24 +62,41 @@ const PartyTvOverlay = lazy(() =>
 const PartyRecapModal = lazy(() =>
   import('@/components/party/PartyRecapModal').then((m) => ({ default: m.PartyRecapModal }))
 )
+const CommandPalette = lazy(() =>
+  import('@/components/common/CommandPalette').then((m) => ({ default: m.CommandPalette }))
+)
 
 export function App() {
   const isPartyTvWindow =
     typeof window !== 'undefined' && window.location.hash === '#party-tv'
+  const reducedEffects = usePlayerStore((s) => s.appearanceSettings.reducedEffects)
 
   if (isPartyTvWindow) {
     return (
-      <Suspense fallback={<div className="h-screen w-screen bg-obsidian" />}>
-        <PartyTvOverlay />
-      </Suspense>
+      <MotionConfig reducedMotion={reducedEffects ? 'always' : 'user'}>
+        <Suspense fallback={<div className="h-screen w-screen bg-surface0" />}>
+          <PartyTvOverlay />
+        </Suspense>
+      </MotionConfig>
     )
   }
 
-  return <MainApp />
+  return (
+    <MotionConfig reducedMotion={reducedEffects ? 'always' : 'user'}>
+      <MainApp />
+    </MotionConfig>
+  )
 }
 
 function MainApp() {
   const activeView = useLibraryStore((s) => s.activeView)
+  const workspaceMode = useLibraryStore((s) => s.workspaceMode)
+  const listenDrawerOpen = useLibraryStore((s) => s.listenDrawerOpen)
+  const djPanelTab = useLibraryStore((s) => s.djPanelTab)
+  const setDjPanelTab = useLibraryStore((s) => s.setDjPanelTab)
+  const commandPaletteOpen = useLibraryStore((s) => s.commandPaletteOpen)
+  const filterSearch = useLibraryStore((s) => s.filter.search ?? '')
+  const tracksCount = useLibraryStore((s) => s.tracks.length)
   const allTracks = useLibraryStore((s) => s.allTracks)
   const playlists = useLibraryStore((s) => s.playlists)
   const isInitialized = useLibraryStore((s) => s.isInitialized)
@@ -79,6 +104,7 @@ function MainApp() {
   const libraryError = useLibraryStore((s) => s.errorMessage)
   const clearLibraryError = useLibraryStore((s) => s.clearError)
   const initLibrary = useLibraryStore((s) => s.init)
+  const initDownloads = useDownloadStore((s) => s.init)
 
   const isMiniPlayer = usePlayerStore((s) => s.isMiniPlayer)
   const nowPlayingOpen = usePlayerStore((s) => s.nowPlayingOpen)
@@ -93,7 +119,6 @@ function MainApp() {
   const hasActiveRecap = usePartyStore((s) => s.activeRecap !== null)
   const partyError = usePartyStore((s) => s.errorMessage)
   const clearPartyError = usePartyStore((s) => s.clearError)
-  const [djPanelTab, setDjPanelTab] = useState<DjPanelTab>('queue')
 
   useDynamicTheme()
   useMediaKeys()
@@ -101,6 +126,7 @@ function MainApp() {
   useEffect(() => {
     let cleanupLibrary: (() => void) | undefined
     let cleanupPlayer: (() => void) | undefined
+    let cleanupDownloads: (() => void) | undefined
     const cleanupParty = initParty()
     let cancelled = false
 
@@ -114,13 +140,19 @@ function MainApp() {
       else cleanupLibrary = fn
     })
 
+    void initDownloads().then((fn) => {
+      if (cancelled) fn()
+      else cleanupDownloads = fn
+    })
+
     return () => {
       cancelled = true
       cleanupParty()
       cleanupLibrary?.()
       cleanupPlayer?.()
+      cleanupDownloads?.()
     }
-  }, [initLibrary, initParty, initPlayer])
+  }, [initDownloads, initLibrary, initParty, initPlayer])
 
   useEffect(() => {
     if (!isInitialized) return
@@ -142,17 +174,20 @@ function MainApp() {
       case 'artists':
         return <ArtistView />
       case 'folders':
-        return <FolderManager />
+        return <CrateView />
       case 'playlist':
       case 'smart':
         return <PlaylistView />
       case 'autodj':
+        if (workspaceMode === 'party') {
+          return <PartyHubView />
+        }
         return (
           <div className="flex h-full flex-col overflow-hidden lg:flex-row">
-            <div className="min-w-0 flex-1 overflow-y-auto border-b border-white/[0.07] p-5 lg:border-r lg:border-b-0">
+            <div className="min-w-0 flex-1 overflow-y-auto border-b border-white/[0.08] p-5 lg:border-r lg:border-b-0">
               <DualDeckView onOpenPartyTab={() => setDjPanelTab('party')} />
             </div>
-            <div className="h-[45%] w-full shrink-0 overflow-hidden bg-surface/35 lg:h-full lg:w-[420px] xl:w-[440px]">
+            <div className="h-[45%] w-full shrink-0 overflow-hidden bg-surface1 lg:h-full lg:w-[420px] xl:w-[440px]">
               <AutoDjQueuePanel
                 showDeckControls
                 activeTab={djPanelTab}
@@ -168,24 +203,33 @@ function MainApp() {
         return (
           <div className="flex h-full flex-col overflow-hidden">
             <FilterBar />
+            <OnlineSearchResults query={filterSearch} localMatchCount={tracksCount} />
             <TrackTable />
           </div>
         )
     }
   }
 
+  const showListenChrome = workspaceMode === 'listen' && activeView !== 'settings'
+
   return (
-    <div className="accent-ambient-bg flex h-screen w-screen flex-col overflow-hidden bg-obsidian text-slate-100">
+    <div className="accent-ambient-bg flex h-screen w-screen flex-col overflow-hidden bg-surface0 text-slate-100">
       <TitleBar />
 
-      <div className="flex flex-1 overflow-hidden">
-        <Sidebar />
+      <div className="flex min-h-0 flex-1 overflow-hidden">
+        {showListenChrome && <Sidebar />}
 
-        <main className="relative flex flex-1 flex-col overflow-hidden bg-obsidian/45">
-          <Suspense fallback={<div className="flex-1 bg-obsidian" />}>
+        <main className="relative flex min-w-0 flex-1 flex-col overflow-hidden bg-surface0">
+          <Suspense fallback={<div className="flex-1 bg-surface0" />}>
             {renderMainView()}
           </Suspense>
         </main>
+
+        {showListenChrome && listenDrawerOpen && (
+          <Suspense fallback={null}>
+            <ListenRightDrawer />
+          </Suspense>
+        )}
       </div>
 
       <PlayerBar />
@@ -214,12 +258,17 @@ function MainApp() {
           <PartyRecapModal />
         </Suspense>
       )}
+      {commandPaletteOpen && (
+        <Suspense fallback={null}>
+          <CommandPalette />
+        </Suspense>
+      )}
 
       {/* Non-blocking Toasts */}
       {(toasts.length > 0 || libraryError || partyError) && (
         <div className="pointer-events-none fixed right-4 bottom-24 z-50 flex w-80 flex-col gap-2">
           {partyError && (
-            <div className="pointer-events-auto flex items-start gap-2.5 rounded-xl glass-elevated border border-rose-500/40 p-3 text-xs shadow-2xl">
+            <div className="pointer-events-auto flex items-start gap-2.5 rounded-xl border border-rose-500/40 bg-surface2 p-3 text-xs shadow-2xl">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
               <div className="min-w-0 flex-1">
                 <p className="font-semibold text-white">Party Mode Notice</p>
@@ -228,14 +277,15 @@ function MainApp() {
               <button
                 type="button"
                 onClick={clearPartyError}
-                className="text-slate-400 hover:text-white"
+                aria-label="Dismiss party notice"
+                className="text-slate-400 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
             </div>
           )}
           {libraryError && (
-            <div className="pointer-events-auto flex items-start gap-2.5 rounded-xl glass-elevated border border-rose-500/40 p-3 text-xs shadow-2xl">
+            <div className="pointer-events-auto flex items-start gap-2.5 rounded-xl border border-rose-500/40 bg-surface2 p-3 text-xs shadow-2xl">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
               <div className="min-w-0 flex-1">
                 <p className="font-semibold text-white">Library Notice</p>
@@ -244,7 +294,8 @@ function MainApp() {
               <button
                 type="button"
                 onClick={clearLibraryError}
-                className="text-slate-400 hover:text-white"
+                aria-label="Dismiss library notice"
+                className="text-slate-400 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -255,8 +306,7 @@ function MainApp() {
             const isClickable = toast.action === 'open-settings'
             const handleToastActivate = () => {
               if (toast.action === 'open-settings') {
-                usePlayerStore.getState().setNowPlayingOpen(false)
-                useLibraryStore.getState().setView('settings')
+                useLibraryStore.getState().openSettingsTab('updates')
                 dismissToast(toast.id)
               }
             }
@@ -277,8 +327,8 @@ function MainApp() {
                       }
                     : undefined
                 }
-                className={`pointer-events-auto flex items-start gap-2.5 rounded-xl glass-elevated p-3 text-xs shadow-2xl transition-colors ${
-                  toast.type === 'error' ? 'border-rose-500/40' : 'border-accent/40'
+                className={`pointer-events-auto flex items-start gap-2.5 rounded-xl border bg-surface2 p-3 text-xs shadow-2xl transition-colors ${
+                  toast.type === 'error' ? 'border-rose-500/40' : 'border-white/[0.12]'
                 } ${isClickable ? 'cursor-pointer hover:border-accent/70 hover:bg-white/[0.08]' : ''}`}
               >
                 {toast.type === 'error' ? (

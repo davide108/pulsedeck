@@ -11,16 +11,12 @@ import {
   ListMusic,
   Music2,
   Plus,
-  Settings,
-  Sliders,
   Sparkles,
   TrendingUp,
   Users
 } from 'lucide-react'
 import { useLibraryStore } from '@/store/useLibraryStore'
-import { usePartyStore } from '@/store/usePartyStore'
 import { usePlayerStore } from '@/store/usePlayerStore'
-import { getModKeyLabel } from '@/utils/format'
 
 export function Sidebar() {
   const activeView = useLibraryStore((s) => s.activeView)
@@ -37,13 +33,6 @@ export function Sidebar() {
 
   const sidebarCollapsed = usePlayerStore((s) => s.sidebarCollapsed)
   const setSidebarCollapsed = usePlayerStore((s) => s.setSidebarCollapsed)
-  const autoDjEnabled = usePlayerStore((s) => s.autoDjConfig.enabled)
-  const autoDjQueueCount = usePlayerStore((s) => s.autoDjQueue.length)
-  const transitionActive = usePlayerStore((s) => s.telemetry.transition.active)
-  const partyActive = usePartyStore((s) => s.session?.active ?? false)
-  const partyPendingCount = usePartyStore(
-    (s) => (s.session?.requests ?? []).filter((r) => r.status === 'pending').length
-  )
 
   const [creatingPlaylist, setCreatingPlaylist] = useState(false)
   const [newPlaylistName, setNewPlaylistName] = useState('')
@@ -81,7 +70,7 @@ export function Sidebar() {
 
   return (
     <aside
-      className={`flex h-full shrink-0 flex-col border-r border-white/[0.07] bg-[#0E1017] transition-all duration-200 ${
+      className={`flex h-full shrink-0 flex-col border-r border-white/[0.07] bg-surface1 transition-all duration-200 ${
         sidebarCollapsed ? 'w-16' : 'w-60'
       }`}
     >
@@ -220,84 +209,6 @@ export function Sidebar() {
           </button>
         </div>
 
-        {/* DJ Booth Tab */}
-        {renderSectionTitle('DJ Engine')}
-        <button
-          type="button"
-          onClick={() => {
-            setView('autodj')
-            usePlayerStore.getState().setNowPlayingOpen(false)
-          }}
-          title="DJ Booth"
-          className={navItemClass(activeView === 'autodj')}
-        >
-          <span className="relative flex shrink-0 items-center justify-center">
-            <Sliders
-              className={`h-4 w-4 ${
-                transitionActive || autoDjEnabled ? 'text-accentGlow' : ''
-              }`}
-            />
-            {sidebarCollapsed && (partyActive || transitionActive || autoDjEnabled) && (
-              <span className="absolute -top-0.5 -right-0.5 flex h-2 w-2">
-                <span
-                  className={`absolute inline-flex h-full w-full rounded-full opacity-75 ${
-                    partyActive ? 'bg-emerald-400 animate-ping' : 'bg-accentGlow'
-                  } ${
-                    transitionActive ? 'animate-ping' : 'animate-pulse'
-                  }`}
-                />
-                <span
-                  className={`relative inline-flex h-2 w-2 rounded-full shadow-glow ${
-                    partyActive ? 'bg-emerald-400' : 'bg-accentGlow'
-                  }`}
-                />
-              </span>
-            )}
-          </span>
-          {!sidebarCollapsed && (
-            <>
-              <span className="flex-1 truncate text-left">DJ Booth</span>
-              {partyActive ? (
-                <span
-                  className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/35 bg-emerald-500/15 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-emerald-300"
-                  title={
-                    partyPendingCount > 0
-                      ? `Party Mode live · ${partyPendingCount} pending`
-                      : 'Party Mode is live'
-                  }
-                >
-                  <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400 animate-pulse" />
-                  <span>{partyPendingCount > 0 ? partyPendingCount : 'Live'}</span>
-                </span>
-              ) : (
-                <span
-                  className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 font-mono text-[11px] tabular-nums ${
-                    transitionActive || autoDjEnabled
-                      ? 'border border-accent/35 bg-accent/15 text-slate-100'
-                      : 'bg-white/[0.06] text-slate-300'
-                  }`}
-                  title={
-                    transitionActive
-                      ? 'Live transition active'
-                      : autoDjEnabled
-                        ? `Auto-Mix queue: ${autoDjQueueCount}`
-                        : `Queue: ${autoDjQueueCount}`
-                  }
-                >
-                  {(transitionActive || autoDjEnabled) && (
-                    <span
-                      className={`h-1.5 w-1.5 shrink-0 rounded-full bg-accentGlow ${
-                        transitionActive ? 'animate-ping' : 'animate-pulse'
-                      }`}
-                    />
-                  )}
-                  <span>{autoDjQueueCount}</span>
-                </span>
-              )}
-            </>
-          )}
-        </button>
-
         {/* Watched Folders */}
         {renderSectionTitle(
           'Folders',
@@ -399,7 +310,7 @@ export function Sidebar() {
               }}
               onBlur={() => void handleCreatePlaylist()}
               placeholder="Playlist name..."
-              className="h-8 w-full rounded-lg border border-white/15 bg-[#0A0C12] px-2.5 text-xs text-white placeholder:text-slate-400 focus-visible:border-accent/70 focus-visible:outline-none"
+              className="h-8 w-full rounded-lg border border-white/15 bg-surfaceInset px-2.5 text-xs text-white placeholder:text-slate-400 focus-visible:border-accent/70 focus-visible:outline-none"
             />
           </div>
         )}
@@ -439,19 +350,6 @@ export function Sidebar() {
             ))
           )}
         </div>
-      </div>
-
-      {/* Pinned Bottom Settings Trigger */}
-      <div className="border-t border-white/[0.07] p-2.5">
-        <button
-          type="button"
-          onClick={() => setView('settings')}
-          title={`Settings (${getModKeyLabel()}+,)`}
-          className={navItemClass(activeView === 'settings')}
-        >
-          <Settings className="h-4 w-4 shrink-0" />
-          {!sidebarCollapsed && <span className="flex-1 truncate text-left">Settings</span>}
-        </button>
       </div>
     </aside>
   )

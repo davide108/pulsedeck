@@ -44,6 +44,12 @@ export interface PartyDownloaderDeps {
   getSettings: () => PartySettings
   getTools: () => PartyToolStatus | null
   runner?: CommandRunner
+  downloadsDir?: string
+  stagingRootDir?: string
+  getDestination?: () => { dir: string; folderName: string }
+  requirePartySettingEnabled?: boolean
+  onFolderRegistered?: (folder: FolderRecord) => void
+  onJobStart?: (requestId: string) => void
 }
 
 export interface PartyDownloadResult {
@@ -281,20 +287,29 @@ export class PartyDownloader {
   private readonly getSettings: () => PartySettings
   private readonly getTools: () => PartyToolStatus | null
   private readonly runner: CommandRunner
+  private readonly getDestination: () => { dir: string; folderName: string }
+  private readonly requirePartySettingEnabled: boolean
+  private readonly onFolderRegistered?: (folder: FolderRecord) => void
+  private readonly onJobStart?: (requestId: string) => void
 
   private readonly queue: QueuedDownloadJob[] = []
   private activeJob: QueuedDownloadJob | null = null
   private processing = false
 
   constructor(deps: PartyDownloaderDeps) {
-    this.downloadsDir = path.join(deps.userDataDir, 'party-downloads')
-    this.stagingRootDir = path.join(deps.userDataDir, 'party-staging')
+    this.downloadsDir = deps.downloadsDir ?? path.join(deps.userDataDir, 'party-downloads')
+    this.stagingRootDir = deps.stagingRootDir ?? path.join(deps.userDataDir, 'party-staging')
     this.repos = deps.repos
     this.scanner = deps.scanner
     this.emitTracksChanged = deps.emitTracksChanged
     this.getSettings = deps.getSettings
     this.getTools = deps.getTools
     this.runner = deps.runner ?? defaultCommandRunner
+    this.getDestination =
+      deps.getDestination ?? (() => ({ dir: this.downloadsDir, folderName: PARTY_DOWNLOADS_FOLDER_NAME }))
+    this.requirePartySettingEnabled = deps.requirePartySettingEnabled ?? true
+    this.onFolderRegistered = deps.onFolderRegistered
+    this.onJobStart = deps.onJobStart
   }
 
   enqueue(request: PartyGuestRequest): Promise<PartyDownloadResult> {
@@ -413,17 +428,22 @@ export class PartyDownloader {
     signal: AbortSignal
   ): Promise<PartyDownloadResult> {
     const settings = this.getSettings()
-    if (!settings.allowMissingDownloads) {
+    if (this.requirePartySettingEnabled && !settings.allowMissingDownloads) {
       throw new Error('Downloading missing tracks is disabled in Party settings.')
     }
 
+    this.onJobStart?.(request.id)
+
     const tools = this.getTools()
+    const destination = this.getDestination()
+    const targetDir = destination.dir || this.downloadsDir
+    const targetFolderName = destination.folderName || PARTY_DOWNLOADS_FOLDER_NAME
     const safeReqId = request.id.replace(/[^A-Za-z0-9_-]/g, '_') || String(Date.now())
     const stagingDir = path.join(this.stagingRootDir, safeReqId)
 
     await fs.promises.rm(stagingDir, { recursive: true, force: true }).catch(() => {})
     await fs.promises.mkdir(stagingDir, { recursive: true })
-    await fs.promises.mkdir(this.downloadsDir, { recursive: true })
+    await fs.promises.mkdir(targetDir, { recursive: true })
 
     try {
       const env = getAugmentedToolEnv(tools)
@@ -450,10 +470,11 @@ export class PartyDownloader {
 
       candidates.sort((a, b) => b.size - a.size)
       const bestFile = candidates[0]
-      const destPath = await resolveUniqueDestPath(this.downloadsDir, bestFile.path)
+      const destPath = await resolveUniqueDestPath(targetDir, bestFile.path)
       await moveFileSafe(bestFile.path, destPath)
 
-      const folder = this.ensureDownloadsFolderRegistered()
+      const folder = this.ensureDownloadsFolderRegistered(targetDir, targetFolderName)
+      this.onFolderRegistered?.(folder)
       await this.scanner.scanFolder(folder)
 
       const track = this.findIndexedTrack(folder, destPath)
@@ -468,18 +489,18 @@ export class PartyDownloader {
     }
   }
 
-  private ensureDownloadsFolderRegistered(): FolderRecord {
-    const targetNorm = normalizePathForCompare(this.downloadsDir)
+  private ensureDownloadsFolderRegistered(targetDir: string, folderName: string): FolderRecord {
+    const targetNorm = normalizePathForCompare(targetDir)
     const existing = this.repos.folders
       .list()
       .find((folder) => normalizePathForCompare(folder.path) === targetNorm)
     if (existing) {
       if (!existing.isActive) {
-        return this.repos.folders.add(existing.path, PARTY_DOWNLOADS_FOLDER_NAME)
+        return this.repos.folders.add(existing.path, folderName)
       }
       return existing
     }
-    return this.repos.folders.add(this.downloadsDir, PARTY_DOWNLOADS_FOLDER_NAME)
+    return this.repos.folders.add(targetDir, folderName)
   }
 
   private findIndexedTrack(folder: FolderRecord, destPath: string): TrackRecord | null {

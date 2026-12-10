@@ -70,11 +70,25 @@ function formatOffsetSeconds(offsetMs: number): string {
   return `${sign}${sec.toFixed(1)}s`
 }
 
-export function LyricsPanel() {
+function getLyricsScrollBehavior(reducedEffects: boolean): ScrollBehavior {
+  const prefersReducedMotion =
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  return reducedEffects || prefersReducedMotion ? 'auto' : 'smooth'
+}
+
+interface LyricsPanelProps {
+  compact?: boolean
+  embedded?: boolean
+}
+
+export function LyricsPanel({ compact = false, embedded = false }: LyricsPanelProps) {
   const activeTrack = usePlayerStore((s) => s.activeTrack)
   const telemetry = usePlayerStore((s) => s.telemetry)
   const seek = usePlayerStore((s) => s.seek)
   const autoFetchLyrics = usePlayerStore((s) => s.librarySettings.autoFetchLyrics)
+  const reducedEffects = usePlayerStore((s) => s.appearanceSettings.reducedEffects)
   const pushToast = usePlayerStore((s) => s.pushToast)
 
   const [lyrics, setLyrics] = useState<TrackLyricsRecord | null>(null)
@@ -250,8 +264,11 @@ export function LyricsPanel() {
     const scrollKey = `${activeTrack?.id ?? 'none'}:${activeIndex}`
     if (lastScrolledKeyRef.current === scrollKey) return
     lastScrolledKeyRef.current = scrollKey
-    activeLineRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-  }, [activeTrack?.id, activeIndex, autoScrollPaused, isEditing, isSyncedMode])
+    activeLineRef.current?.scrollIntoView({
+      behavior: getLyricsScrollBehavior(reducedEffects),
+      block: 'center'
+    })
+  }, [activeTrack?.id, activeIndex, autoScrollPaused, isEditing, isSyncedMode, reducedEffects])
 
   const sourceBadge = useMemo(() => {
     if (!lyrics) return null
@@ -431,7 +448,10 @@ export function LyricsPanel() {
     clearPauseTimer()
     setAutoScrollPaused(false)
     lastScrolledKeyRef.current = ''
-    activeLineRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    activeLineRef.current?.scrollIntoView({
+      behavior: getLyricsScrollBehavior(reducedEffects),
+      block: 'center'
+    })
   }
 
   const handleContainerPointerDown = (e: PointerEvent<HTMLDivElement>) => {
@@ -441,14 +461,38 @@ export function LyricsPanel() {
   }
 
   if (!activeTrack) {
+    if (embedded) {
+      return (
+        <div className="flex flex-1 flex-col items-start justify-center p-2 text-left">
+          <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+            <Mic2 className="h-3.5 w-3.5 text-accentGlow" />
+            <span>Lyrics</span>
+          </div>
+          <p className="mt-1 text-xs text-slate-400">
+            Play a track to load synced lyrics or search LRCLIB.
+          </p>
+        </div>
+      )
+    }
+
     return (
-      <div className="mx-auto flex h-full max-w-2xl flex-col items-start justify-center p-6">
+      <div
+        className={`mx-auto flex h-full max-w-2xl flex-col items-start justify-center ${
+          compact ? 'p-4' : 'p-6'
+        }`}
+      >
         <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
           <Mic2 className="h-4 w-4 text-accentGlow" />
           <span>Lyrics Stage</span>
         </div>
-        <h2 className="mt-2 text-xl font-bold tracking-tight text-white">No Track Playing</h2>
-        <p className="mt-1.5 max-w-md text-sm text-slate-400">
+        <h2
+          className={`mt-2 font-bold tracking-tight text-white ${
+            compact ? 'text-lg' : 'text-xl'
+          }`}
+        >
+          No Track Playing
+        </h2>
+        <p className="mt-1.5 max-w-md text-xs text-slate-400">
           Select and play a song from your library to read synced timestamps, search LRCLIB, or
           import local `.lrc` lyrics.
         </p>
@@ -457,14 +501,24 @@ export function LyricsPanel() {
   }
 
   return (
-    <div className="mx-auto flex h-full w-full max-w-3xl flex-col">
+    <div
+      className={
+        compact
+          ? 'flex h-full min-h-0 w-full flex-col'
+          : 'mx-auto flex h-full min-h-0 w-full max-w-3xl flex-col'
+      }
+    >
       {/* Clean Editorial Header */}
-      <div className="relative z-20 flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.07] pb-3.5">
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <h2 className="truncate text-base font-bold tracking-tight text-white">
-              {activeTrack.title}
-            </h2>
+      <div
+        className={`relative z-20 flex shrink-0 flex-wrap items-center justify-between border-b border-white/[0.08] ${
+          embedded ? 'gap-1.5 pb-2' : compact ? 'gap-2 pb-2.5' : 'gap-3 pb-3.5'
+        }`}
+      >
+        {embedded ? (
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-300">
+              Lyrics
+            </span>
             {sourceBadge && (
               <span
                 title={
@@ -474,27 +528,60 @@ export function LyricsPanel() {
                       }`
                     : undefined
                 }
-                className="inline-flex items-center gap-1 rounded-full border border-accent/35 bg-accent/15 px-2.5 py-0.5 text-[11px] font-semibold text-accentGlow"
+                className="inline-flex items-center gap-1 rounded-full border border-accent/35 bg-accent/15 px-2 py-0.5 text-[11px] font-semibold text-accentGlow"
               >
-                <Sparkles className="h-3 w-3" />
+                <Sparkles className="h-2.5 w-2.5" />
                 <span>{sourceBadge}</span>
               </span>
             )}
             {loading && lyrics && (
-              <span className="inline-flex items-center gap-1.5 text-xs text-slate-400">
-                <Loader2 className="h-3.5 w-3.5 animate-spin text-accentGlow" />
+              <span className="inline-flex items-center gap-1 text-[11px] text-slate-400">
+                <Loader2 className="h-3 w-3 animate-spin text-accentGlow" />
                 <span>Updating...</span>
               </span>
             )}
           </div>
-          <p className="mt-0.5 truncate text-xs text-slate-400">
-            {activeTrack.artist}
-            {activeTrack.album ? ` · ${activeTrack.album}` : ''}
-          </p>
-        </div>
+        ) : (
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2
+                className={`truncate font-bold tracking-tight text-white ${
+                  compact ? 'text-sm' : 'text-base'
+                }`}
+              >
+                {activeTrack.title}
+              </h2>
+              {sourceBadge && (
+                <span
+                  title={
+                    lyrics?.providerTrackName
+                      ? `Matched: ${lyrics.providerTrackName}${
+                          lyrics.providerArtistName ? ` by ${lyrics.providerArtistName}` : ''
+                        }`
+                      : undefined
+                  }
+                  className="inline-flex items-center gap-1 rounded-full border border-accent/35 bg-accent/15 px-2 py-0.5 text-[11px] font-semibold text-accentGlow"
+                >
+                  <Sparkles className="h-3 w-3" />
+                  <span>{sourceBadge}</span>
+                </span>
+              )}
+              {loading && lyrics && (
+                <span className="inline-flex items-center gap-1.5 text-xs text-slate-400">
+                  <Loader2 className="h-3.5 w-3.5 animate-spin text-accentGlow" />
+                  <span>Updating...</span>
+                </span>
+              )}
+            </div>
+            <p className="mt-0.5 truncate text-xs text-slate-400">
+              {activeTrack.artist}
+              {activeTrack.album ? ` · ${activeTrack.album}` : ''}
+            </p>
+          </div>
+        )}
 
         {/* Decluttered Primary Action + Manage Lyrics Popover */}
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1.5">
           <button
             type="button"
             onClick={() => {
@@ -502,13 +589,19 @@ export function LyricsPanel() {
               setShowCustomSearch((prev) => !prev)
             }}
             title="Search LRCLIB by title or artist"
-            className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+            className={`inline-flex items-center gap-1.5 rounded-lg border font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+              embedded
+                ? 'h-7 px-2 text-[11px]'
+                : compact
+                  ? 'h-8 px-2.5 text-xs'
+                  : 'h-8 px-3 text-xs'
+            } ${
               showCustomSearch
                 ? 'border-accent/50 bg-accent/20 text-white'
-                : 'border-white/10 bg-white/[0.04] text-slate-200 hover:bg-white/10 hover:text-white'
+                : 'border-white/[0.08] bg-surface2 text-slate-200 hover:border-white/[0.14] hover:text-white'
             }`}
           >
-            <Search className="h-3.5 w-3.5" />
+            <Search className={embedded ? 'h-3 w-3' : 'h-3.5 w-3.5'} />
             <span>Search Lyrics</span>
           </button>
 
@@ -520,13 +613,15 @@ export function LyricsPanel() {
               aria-label="Manage lyrics"
               title="Manage lyrics (Refetch, Import, Edit, Clear)"
               onClick={() => setShowManageMenu((prev) => !prev)}
-              className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+              className={`inline-flex items-center gap-1 rounded-lg border font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                embedded ? 'h-7 px-2 text-[11px]' : 'h-8 px-2.5 text-xs'
+              } ${
                 showManageMenu || isEditing
                   ? 'border-accent/50 bg-accent/20 text-white'
-                  : 'border-white/10 bg-white/[0.04] text-slate-300 hover:bg-white/10 hover:text-white'
+                  : 'border-white/[0.08] bg-surface2 text-slate-300 hover:border-white/[0.14] hover:text-white'
               }`}
             >
-              <MoreHorizontal className="h-4 w-4" />
+              <MoreHorizontal className={embedded ? 'h-3.5 w-3.5' : 'h-4 w-4'} />
               <span>Manage</span>
             </button>
 
@@ -534,7 +629,7 @@ export function LyricsPanel() {
               <div
                 role="menu"
                 aria-label="Manage lyrics actions"
-                className="absolute right-0 top-full z-30 mt-1.5 w-52 rounded-xl border border-white/10 bg-[#12151E] p-1.5 shadow-2xl"
+                className="absolute right-0 top-full z-30 mt-1.5 w-52 rounded-xl border border-white/[0.14] bg-surface2 p-1.5 shadow-2xl"
               >
                 <button
                   type="button"
@@ -641,7 +736,7 @@ export function LyricsPanel() {
       )}
 
       {/* Full-Height Editorial Lyrics Stage (Zero Nested Card Box) */}
-      <div className="relative flex flex-1 flex-col overflow-hidden">
+      <div className="relative flex flex-1 min-h-0 flex-col overflow-hidden">
         {isEditing ? (
           <div className="flex flex-1 flex-col gap-3 overflow-hidden py-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -690,23 +785,25 @@ export function LyricsPanel() {
             />
           </div>
         ) : loading && !hasDisplayableLyrics ? (
-          <div className="flex flex-1 flex-col items-start justify-center gap-2 py-8">
+          <div className={`flex flex-1 flex-col items-start justify-center gap-2 ${embedded ? 'py-3' : 'py-8'}`}>
             <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-accentGlow">
               <Loader2 className="h-4 w-4 animate-spin" />
               <span>Searching Lyrics</span>
             </div>
-            <p className="text-sm text-slate-400">
+            <p className="text-xs text-slate-400">
               Checking local cache, embedded tags, and LRCLIB for &ldquo;{activeTrack.title}&rdquo;...
             </p>
           </div>
         ) : isInstrumentalMode ? (
-          <div className="flex flex-1 flex-col items-start justify-center gap-2 py-8">
+          <div className={`flex flex-1 flex-col items-start justify-center gap-2 ${embedded ? 'py-3' : 'py-8'}`}>
             <span className="inline-flex items-center gap-1.5 rounded-full border border-accent/35 bg-accent/15 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-accentGlow">
               <Music2 className="h-3.5 w-3.5" />
               <span>Instrumental Track</span>
             </span>
-            <h3 className="mt-1 text-xl font-bold tracking-tight text-white">No Spoken Vocals</h3>
-            <p className="max-w-md text-sm text-slate-400">
+            <h3 className={`mt-1 font-bold tracking-tight text-white ${embedded ? 'text-base' : 'text-xl'}`}>
+              No Spoken Vocals
+            </h3>
+            <p className="max-w-md text-xs text-slate-400">
               This track is marked as instrumental. If it contains vocals, use Search Lyrics, import
               an `.lrc` file, or paste lyrics from the Manage menu.
             </p>
@@ -719,9 +816,11 @@ export function LyricsPanel() {
               onTouchMove={pauseAutoScrollTemporarily}
               onPointerDown={handleContainerPointerDown}
               style={STAGE_FADE_MASK_STYLE}
-              className="flex-1 overflow-y-auto overflow-x-hidden py-16 pr-3"
+              className={`flex-1 overflow-y-auto overflow-x-hidden ${
+                embedded ? 'py-2.5 pr-1.5' : compact ? 'py-6 pr-2' : 'py-16 pr-3'
+              }`}
             >
-              <div className="flex flex-col items-start gap-5">
+              <div className={`flex flex-col items-start ${embedded ? 'gap-2.5' : compact ? 'gap-3.5' : 'gap-5'}`}>
                 {parsedLines.map((line, index) => {
                   const isActive = index === activeIndex
                   const isPast = activeIndex !== -1 && index < activeIndex
@@ -732,7 +831,13 @@ export function LyricsPanel() {
                       type="button"
                       onClick={() => handleSeekLine(line)}
                       title={`Seek to ${formatDuration(Math.max(0, line.timeSec - offsetMs / 1000))}`}
-                      className={`group flex w-full origin-left cursor-pointer items-baseline gap-3 rounded-lg py-1 text-left text-xl font-bold tracking-tight transition-[color,opacity,transform] duration-300 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent md:text-2xl ${
+                      className={`group flex w-full origin-left cursor-pointer items-baseline rounded-lg py-0.5 text-left font-bold tracking-tight transition-[color,opacity,transform] duration-300 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                        embedded
+                          ? 'gap-2 text-sm font-semibold'
+                          : compact
+                            ? 'gap-2.5 text-base md:text-lg'
+                            : 'gap-3 text-xl md:text-2xl'
+                      } ${
                         isActive
                           ? 'scale-100 text-white opacity-100'
                           : isPast
@@ -748,7 +853,7 @@ export function LyricsPanel() {
                       />
                       <span className="leading-snug">
                         {line.text}
-                        <span className="ml-3 inline-block align-middle font-mono text-xs font-normal text-slate-400 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+                        <span className="ml-2.5 inline-block align-middle font-mono text-xs font-normal tabular-nums text-slate-400 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
                           {formatDuration(line.timeSec)}
                         </span>
                       </span>
@@ -762,7 +867,7 @@ export function LyricsPanel() {
               <button
                 type="button"
                 onClick={handleResumeAutoScroll}
-                className="absolute bottom-4 left-1/2 z-10 -translate-x-1/2 inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-surfaceElevated/95 px-4 py-1.5 text-xs font-semibold text-white shadow-xl hover:bg-surfaceElevated transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                className="absolute bottom-4 left-1/2 z-10 -translate-x-1/2 inline-flex items-center gap-1.5 rounded-full border border-white/[0.14] bg-surface2 px-4 py-1.5 text-xs font-semibold text-white shadow-xl hover:bg-surface2/90 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
               >
                 <Sparkles className="h-3.5 w-3.5 text-accentGlow" />
                 <span>Sync to Playback</span>
@@ -772,35 +877,45 @@ export function LyricsPanel() {
         ) : plainText.length > 0 ? (
           <div
             style={STAGE_FADE_MASK_STYLE}
-            className="flex-1 overflow-y-auto py-10 pr-3"
+            className={`flex-1 overflow-y-auto ${
+              embedded ? 'py-2.5 pr-1.5' : compact ? 'py-6 pr-2' : 'py-10 pr-3'
+            }`}
           >
             <div className="max-w-2xl">
-              <p className="mb-5 text-xs font-medium text-slate-400">
+              <p className="mb-3 text-xs font-medium text-slate-400">
                 Static Lyrics · Scroll manually or import an `.lrc` file for timed sync
               </p>
-              <p className="whitespace-pre-wrap text-lg leading-relaxed text-slate-200 md:text-xl">
+              <p
+                className={`whitespace-pre-wrap leading-relaxed text-slate-200 ${
+                  embedded
+                    ? 'text-xs md:text-sm'
+                    : compact
+                      ? 'text-sm md:text-base'
+                      : 'text-lg md:text-xl'
+                }`}
+              >
                 {plainText}
               </p>
             </div>
           </div>
         ) : (
-          <div className="flex flex-1 flex-col items-start justify-center gap-4 py-8">
+          <div className={`flex flex-1 flex-col items-start justify-center ${embedded ? 'gap-2.5 py-2' : 'gap-4 py-8'}`}>
             <div>
               <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
-                <Mic2 className="h-4 w-4 text-accentGlow" />
+                <Mic2 className="h-3.5 w-3.5 text-accentGlow" />
                 <span>{hasCheckedTrack ? 'No Match Found' : 'Lyrics Unavailable'}</span>
               </div>
-              <h3 className="mt-1.5 text-xl font-bold tracking-tight text-white">
+              <h3 className={`mt-1 font-bold tracking-tight text-white ${embedded ? 'text-sm' : 'mt-1.5 text-xl'}`}>
                 {hasCheckedTrack ? 'No Lyrics Found for This Track' : 'Lyrics Not Loaded Yet'}
               </h3>
-              <p className="mt-1 max-w-md text-sm text-slate-400">
+              <p className={`mt-1 max-w-md text-slate-400 ${embedded ? 'text-xs' : 'text-sm'}`}>
                 {!autoFetchLyrics
                   ? 'Automatic online lookup is disabled in Settings. Search LRCLIB manually, import a local .lrc/.txt file, or paste lyrics.'
                   : 'No local, embedded, or cached LRCLIB lyrics were matched automatically.'}
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
                 disabled={loading}
@@ -811,7 +926,9 @@ export function LyricsPanel() {
                     true
                   )
                 }
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-accent px-4 text-xs font-semibold text-white hover:brightness-110 disabled:opacity-50 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                className={`inline-flex items-center gap-1.5 rounded-lg bg-accent font-semibold text-white hover:brightness-110 disabled:opacity-50 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                  embedded ? 'h-8 px-3 text-[11px]' : 'h-9 px-4 text-xs'
+                }`}
               >
                 <Search className="h-3.5 w-3.5" />
                 <span>Search LRCLIB</span>
@@ -821,7 +938,9 @@ export function LyricsPanel() {
                 type="button"
                 disabled={busyAction !== null}
                 onClick={() => void handleImportFile()}
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.05] px-4 text-xs font-semibold text-slate-200 hover:bg-white/10 hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                className={`inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.05] font-semibold text-slate-200 hover:bg-white/10 hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                  embedded ? 'h-8 px-3 text-[11px]' : 'h-9 px-4 text-xs'
+                }`}
               >
                 <FileUp className="h-3.5 w-3.5" />
                 <span>Import .lrc / .txt</span>
@@ -830,7 +949,9 @@ export function LyricsPanel() {
               <button
                 type="button"
                 onClick={handleOpenEditor}
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.05] px-4 text-xs font-semibold text-slate-200 hover:bg-white/10 hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                className={`inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.05] font-semibold text-slate-200 hover:bg-white/10 hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                  embedded ? 'h-8 px-3 text-[11px]' : 'h-9 px-4 text-xs'
+                }`}
               >
                 <Edit3 className="h-3.5 w-3.5" />
                 <span>Paste Lyrics</span>
@@ -842,12 +963,18 @@ export function LyricsPanel() {
 
       {/* Inline Timing Offset Footer (Synced Mode) */}
       {isSyncedMode && !isEditing && (
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.07] pt-3">
-          <div className="flex items-center gap-2.5 text-xs">
+        <div
+          className={`flex flex-wrap items-center justify-between border-t border-white/[0.08] ${
+            compact ? 'gap-2 pt-2.5' : 'gap-3 pt-3'
+          }`}
+        >
+          <div className="flex items-center gap-2 text-xs">
             <span className="font-semibold text-slate-200">Timing Offset</span>
-            <span className="hidden text-slate-400 sm:inline">
-              Click any lyric line to seek playback
-            </span>
+            {!compact && (
+              <span className="hidden text-slate-400 sm:inline">
+                Click any lyric line to seek playback
+              </span>
+            )}
           </div>
 
           <div className="flex items-center gap-1.5">
@@ -856,12 +983,12 @@ export function LyricsPanel() {
               disabled={offsetMs <= OFFSET_MIN_MS}
               onClick={() => void handleUpdateOffset(offsetMsRef.current - OFFSET_STEP_MS)}
               title="Delay lyrics by 0.5s"
-              className="h-7 rounded-lg border border-white/10 bg-white/[0.04] px-2.5 font-mono text-xs font-semibold text-slate-200 hover:bg-white/10 hover:text-white disabled:opacity-35 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              className="h-7 rounded-lg border border-white/[0.08] bg-surface2 px-2.5 font-mono text-xs font-semibold tabular-nums text-slate-200 hover:border-white/[0.14] hover:text-white disabled:opacity-35 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             >
               -0.5s
             </button>
 
-            <span className="min-w-[60px] rounded-lg border border-white/10 bg-surfaceInset px-2.5 py-1 text-center font-mono text-xs font-semibold tabular-nums text-accentGlow">
+            <span className="min-w-[60px] rounded-lg border border-white/[0.08] bg-surfaceInset px-2.5 py-1 text-center font-mono text-xs font-semibold tabular-nums text-accentGlow">
               {formatOffsetSeconds(offsetMs)}
             </span>
 
@@ -870,7 +997,7 @@ export function LyricsPanel() {
               disabled={offsetMs >= OFFSET_MAX_MS}
               onClick={() => void handleUpdateOffset(offsetMsRef.current + OFFSET_STEP_MS)}
               title="Advance lyrics by 0.5s"
-              className="h-7 rounded-lg border border-white/10 bg-white/[0.04] px-2.5 font-mono text-xs font-semibold text-slate-200 hover:bg-white/10 hover:text-white disabled:opacity-35 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              className="h-7 rounded-lg border border-white/[0.08] bg-surface2 px-2.5 font-mono text-xs font-semibold tabular-nums text-slate-200 hover:border-white/[0.14] hover:text-white disabled:opacity-35 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             >
               +0.5s
             </button>
@@ -880,7 +1007,7 @@ export function LyricsPanel() {
               disabled={offsetMs === 0}
               onClick={() => void handleUpdateOffset(0)}
               title="Reset timing offset to 0s"
-              className="inline-flex h-7 items-center gap-1 rounded-lg border border-white/10 bg-white/[0.04] px-2.5 font-mono text-xs font-medium text-slate-300 hover:bg-white/10 hover:text-white disabled:opacity-35 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              className="inline-flex h-7 items-center gap-1 rounded-lg border border-white/[0.08] bg-surface2 px-2.5 font-mono text-xs font-medium tabular-nums text-slate-300 hover:border-white/[0.14] hover:text-white disabled:opacity-35 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             >
               <RotateCcw className="h-3 w-3" />
               <span>0s</span>
