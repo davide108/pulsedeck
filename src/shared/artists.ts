@@ -9,9 +9,15 @@ const PROTECTED_COMMA_ARTISTS = [
   '10,000 Maniacs'
 ] as const
 
+const PROTECTED_SLASH_ARTISTS = ['AC/DC', 'M/A/R/R/S', 'Love/Hate'] as const
+
 const PROTECTED_ARTIST_PATTERNS = [
   ...PROTECTED_COMMA_ARTISTS.map((name) => {
     const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/,\s+/g, ',\\s*')
+    return new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, 'giu')
+  }),
+  ...PROTECTED_SLASH_ARTISTS.map((name) => {
+    const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
     return new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, 'giu')
   }),
   // Protect thousands-grouped numbers like "10,000" or "2,000" without blocking "D12, 50 Cent" or "D12,112"
@@ -40,8 +46,8 @@ export function pickPreferredArtistDisplayName(existing: string, candidate: stri
 }
 
 /**
- * Splits a raw artist tag string into deduplicated individual artist names while preserving
- * well-known comma-containing artist names and numeric commas (e.g., "10,000").
+ * Splits a raw artist tag string (comma-, slash-, or backslash-separated) into deduplicated
+ * individual artist names while preserving well-known comma/slash artist names and numeric commas.
  */
 export function parseArtistList(raw: string | null | undefined): string[] {
   if (!raw) return ['Unknown Artist']
@@ -59,7 +65,7 @@ export function parseArtistList(raw: string | null | undefined): string[] {
     })
   }
 
-  const pieces = working.split(',')
+  const pieces = working.split(/[,\\/]+/)
   const deduped = new Map<string, string>()
 
   for (const piece of pieces) {

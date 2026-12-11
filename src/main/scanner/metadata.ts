@@ -191,7 +191,11 @@ export function resolveArtistFromTags(
       return Array.from(collected.values()).join(', ')
     }
   }
-  return commonArtist?.trim() || fallbackArtist
+  const trimmedArtist = commonArtist?.trim()
+  if (trimmedArtist) {
+    return parseArtistList(trimmedArtist).join(', ')
+  }
+  return fallbackArtist
 }
 
 /**

@@ -1,6 +1,6 @@
 {
   "name": "pulsedeck",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "productName": "PulseDeck",
   "description": "PulseDeck - Layered Studio Slate desktop music player, Crate Prep, Dual-Deck DJ Booth & LAN Party Hub",
   "main": "./out/main/index.js",

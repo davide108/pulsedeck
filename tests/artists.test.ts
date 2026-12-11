@@ -140,6 +140,33 @@ describe('artists parsing and integration', () => {
       expect(parseArtistList('702, 112')).toEqual(['702', '112'])
       expect(parseArtistList('D12,112')).toEqual(['D12', '112'])
     })
+
+    it('splits backslash-separated artists (\\ and \\\\) and deduplicates across separators', () => {
+      expect(parseArtistList('Calvin Harris\\Dua Lipa')).toEqual(['Calvin Harris', 'Dua Lipa'])
+      expect(parseArtistList('Calvin Harris\\\\Dua Lipa')).toEqual(['Calvin Harris', 'Dua Lipa'])
+      expect(parseArtistList('Fred again.. \\ Baby Keem, fred again..')).toEqual([
+        'Fred again..',
+        'Baby Keem'
+      ])
+      expect(parseArtistList('Tyler, The Creator\\Frank Ocean')).toEqual([
+        'Tyler, The Creator',
+        'Frank Ocean'
+      ])
+      expect(getPrimaryArtist('Disclosure\\Sam Smith')).toBe('Disclosure')
+    })
+
+    it('splits forward-slash-separated artists (ID3v2.3) while protecting AC/DC and M/A/R/R/S', () => {
+      expect(parseArtistList('2Pac/Big Syke')).toEqual(['2Pac', 'Big Syke'])
+      expect(parseArtistList('ARTBAT/David Guetta/Gotye/Kimbra')).toEqual([
+        'ARTBAT',
+        'David Guetta',
+        'Gotye',
+        'Kimbra'
+      ])
+      expect(parseArtistList('AC/DC')).toEqual(['AC/DC'])
+      expect(parseArtistList('ac/dc/Angus Young')).toEqual(['ac/dc', 'Angus Young'])
+      expect(parseArtistList('M/A/R/R/S')).toEqual(['M/A/R/R/S'])
+    })
   })
 
   describe('resolveArtistFromTags', () => {
@@ -157,6 +184,26 @@ describe('artists parsing and integration', () => {
       expect(resolveArtistFromTags('  M83  ', ['M83'], 'Fallback Artist')).toBe('M83')
       expect(resolveArtistFromTags(undefined, ['Solo'], 'Fallback Artist')).toBe('Fallback Artist')
       expect(resolveArtistFromTags('   ', undefined, 'Fallback Artist')).toBe('Fallback Artist')
+    })
+
+    it('normalizes backslash-separated artists in common.artist and common.artists to commas', () => {
+      expect(resolveArtistFromTags('Disclosure\\Eliza Doolittle', undefined, 'Fallback Artist')).toBe(
+        'Disclosure, Eliza Doolittle'
+      )
+      expect(
+        resolveArtistFromTags('Calvin Harris\\\\Dua Lipa', ['Calvin Harris\\\\Dua Lipa'], 'Fallback')
+      ).toBe('Calvin Harris, Dua Lipa')
+      expect(
+        resolveArtistFromTags(
+          'Disclosure',
+          ['Disclosure\\Eliza Doolittle', 'disclosure'],
+          'Fallback Artist'
+        )
+      ).toBe('Disclosure, Eliza Doolittle')
+      expect(resolveArtistFromTags('Bebe Rexha/David Guetta', undefined, 'Fallback')).toBe(
+        'Bebe Rexha, David Guetta'
+      )
+      expect(resolveArtistFromTags('AC/DC', ['AC/DC'], 'Fallback')).toBe('AC/DC')
     })
   })
 
@@ -313,6 +360,90 @@ describe('artists parsing and integration', () => {
       expect(urls[2]).toContain('artist_name=Calvin+Harris')
       expect(urls[2]).not.toContain('Dua+Lipa')
       expect(result?.syncedLyrics).toBe('[00:08.00] One kiss is all it takes')
+    })
+  })
+
+  describe('database backslash artist migration', () => {
+    it('normalizes existing backslash-separated track artist strings when opening a database', async () => {
+      const fs = await import('node:fs')
+      const os = await import('node:os')
+      const path = await import('node:path')
+      const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pulsedeck-artist-db-'))
+      const dbPath = path.join(tmpDir, 'test.db')
+
+      try {
+        const db1 = createDatabase(dbPath)
+        const repos1 = createRepositories(db1)
+        const folder = repos1.folders.add('C:\\Music\\BackslashTest', 'BackslashTest')
+        repos1.tracks.upsertBatch([
+          {
+            folderId: folder.id,
+            filePath: 'C:\\Music\\BackslashTest\\collab1.mp3',
+            fileSize: 4_000_000,
+            fileMtime: 1_700_000_000_000,
+            format: 'mp3',
+            title: 'Collab 1',
+            artist: 'Calvin Harris\\Dua Lipa',
+            album: 'Singles',
+            duration: 210
+          },
+          {
+            folderId: folder.id,
+            filePath: 'C:\\Music\\BackslashTest\\collab2.mp3',
+            fileSize: 4_000_000,
+            fileMtime: 1_700_000_000_000,
+            format: 'mp3',
+            title: 'Collab 2',
+            artist: 'Fred again..\\\\Baby Keem',
+            album: 'Singles',
+            duration: 215
+          },
+          {
+            folderId: folder.id,
+            filePath: 'C:\\Music\\BackslashTest\\collab3.mp3',
+            fileSize: 4_000_000,
+            fileMtime: 1_700_000_000_000,
+            format: 'mp3',
+            title: 'Collab 3',
+            artist: 'ARTBAT/David Guetta/Gotye/Kimbra',
+            album: 'Singles',
+            duration: 220
+          },
+          {
+            folderId: folder.id,
+            filePath: 'C:\\Music\\BackslashTest\\acdc.mp3',
+            fileSize: 4_000_000,
+            fileMtime: 1_700_000_000_000,
+            format: 'mp3',
+            title: 'Thunderstruck',
+            artist: 'AC/DC',
+            album: 'The Razors Edge',
+            duration: 292
+          }
+        ])
+        db1.close()
+
+        const db2 = createDatabase(dbPath)
+        try {
+          const repos2 = createRepositories(db2)
+          expect(repos2.tracks.getByFilePath('C:\\Music\\BackslashTest\\collab1.mp3')?.artist).toBe(
+            'Calvin Harris, Dua Lipa'
+          )
+          expect(repos2.tracks.getByFilePath('C:\\Music\\BackslashTest\\collab2.mp3')?.artist).toBe(
+            'Fred again.., Baby Keem'
+          )
+          expect(repos2.tracks.getByFilePath('C:\\Music\\BackslashTest\\collab3.mp3')?.artist).toBe(
+            'ARTBAT, David Guetta, Gotye, Kimbra'
+          )
+          expect(repos2.tracks.getByFilePath('C:\\Music\\BackslashTest\\acdc.mp3')?.artist).toBe(
+            'AC/DC'
+          )
+        } finally {
+          db2.close()
+        }
+      } finally {
+        fs.rmSync(tmpDir, { recursive: true, force: true })
+      }
     })
   })
 })

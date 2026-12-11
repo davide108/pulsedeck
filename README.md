@@ -35,21 +35,21 @@ A sleek, **Layered Studio Slate** desktop music player and DJ instrument for **W
 Download the latest installers from the [**Releases**](https://github.com/davide108/pulsedeck/releases/latest) page:
 
 ### Windows (10 / 11 x64)
-- **`PulseDeck-Setup-2.0.0.exe`** — Standard Windows installer (Start Menu & Desktop shortcuts, uninstaller, and automatic in-app updates)
-- **`PulseDeck-2.0.0-portable.exe`** — Portable executable (runs directly without installation)
+- **`PulseDeck-Setup-2.0.1.exe`** — Standard Windows installer (Start Menu & Desktop shortcuts, uninstaller, and automatic in-app updates)
+- **`PulseDeck-2.0.1-portable.exe`** — Portable executable (runs directly without installation)
 
 > **Windows SmartScreen Note:** Because PulseDeck is currently unsigned, Windows may display *"Windows protected your PC"* on first launch. Click **More info** → **Run anyway** to proceed.
 
 ### macOS (Apple Silicon & Intel)
-- **`PulseDeck-2.0.0-mac-arm64.dmg`** — For Apple Silicon Macs (M1 / M2 / M3 / M4)
-- **`PulseDeck-2.0.0-mac-x64.dmg`** — For Intel Macs
+- **`PulseDeck-2.0.1-mac-arm64.dmg`** — For Apple Silicon Macs (M1 / M2 / M3 / M4)
+- **`PulseDeck-2.0.1-mac-x64.dmg`** — For Intel Macs
 
 > **macOS Gatekeeper Note:** Because builds are currently unsigned/notarized, macOS may warn that the app cannot be verified on first launch. Open **System Settings → Privacy & Security → Open Anyway**, or run `xattr -cr /Applications/PulseDeck.app` after dragging PulseDeck into Applications.
 
 ### Linux (x64 — Ubuntu, Debian, Fedora, Arch, Mint, openSUSE)
-- **`PulseDeck-2.0.0-linux-x86_64.AppImage`** (`.AppImage`) — Universal runnable for all major Linux distros with **automatic in-app updates** (`chmod +x PulseDeck-2.0.0-linux-x86_64.AppImage && ./PulseDeck-2.0.0-linux-x86_64.AppImage`; on Ubuntu 24.04+, install `libfuse2t64` / `libfuse2` if needed)
-- **`PulseDeck-2.0.0-linux-amd64.deb`** (`.deb`) — Ubuntu, Debian, Linux Mint, Pop!_OS with **automatic in-app updates** (`sudo apt install ./PulseDeck-2.0.0-linux-*.deb`)
-- **`PulseDeck-2.0.0-linux-x86_64.rpm`** (`.rpm`) — Fedora, RHEL, Nobara, openSUSE with **automatic in-app updates** (`sudo dnf install ./PulseDeck-2.0.0-linux-*.rpm`)
+- **`PulseDeck-2.0.1-linux-x86_64.AppImage`** (`.AppImage`) — Universal runnable for all major Linux distros with **automatic in-app updates** (`chmod +x PulseDeck-2.0.1-linux-x86_64.AppImage && ./PulseDeck-2.0.1-linux-x86_64.AppImage`; on Ubuntu 24.04+, install `libfuse2t64` / `libfuse2` if needed)
+- **`PulseDeck-2.0.1-linux-amd64.deb`** (`.deb`) — Ubuntu, Debian, Linux Mint, Pop!_OS with **automatic in-app updates** (`sudo apt install ./PulseDeck-2.0.1-linux-*.deb`)
+- **`PulseDeck-2.0.1-linux-x86_64.rpm`** (`.rpm`) — Fedora, RHEL, Nobara, openSUSE with **automatic in-app updates** (`sudo dnf install ./PulseDeck-2.0.1-linux-*.rpm`)
 
 ---
 

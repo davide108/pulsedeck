@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import Database from 'better-sqlite3'
+import { parseArtistList } from '../../shared/artists'
 
 const SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS folders (
@@ -135,6 +136,23 @@ export function createDatabase(dbPath: string): Database.Database {
     db.exec('ALTER TABLE tracks ADD COLUMN beatgrid_offset_sec REAL')
   }
   db.exec('CREATE INDEX IF NOT EXISTS idx_tracks_liked_at ON tracks(liked_at)')
+
+  // Normalize legacy slash/backslash-separated multi-artist tags (e.g. "Artist A/Artist B" or "Artist A\\Artist B")
+  const tracksWithSlash = db
+    .prepare("SELECT id, artist FROM tracks WHERE instr(artist, '\\') > 0 OR instr(artist, '/') > 0")
+    .all() as Array<{ id: number; artist: string }>
+  if (tracksWithSlash.length > 0) {
+    const updateStmt = db.prepare('UPDATE tracks SET artist = ? WHERE id = ?')
+    const normalizeTx = db.transaction((rows: Array<{ id: number; artist: string }>) => {
+      for (const row of rows) {
+        const normalized = parseArtistList(row.artist).join(', ')
+        if (normalized !== row.artist) {
+          updateStmt.run(normalized, row.id)
+        }
+      }
+    })
+    normalizeTx(tracksWithSlash)
+  }
 
   return db
 }
