@@ -95,6 +95,13 @@ export function PlaylistSyncModal({
     }, 1800)
   }
 
+  const isTracksSource = source?.type === 'tracks'
+  const modalTitle = isTracksSource
+    ? source.trackIds.length === 1
+      ? 'Send Song to Mobile'
+      : 'Send Songs to Mobile'
+    : 'Send Playlist to Mobile'
+
   const totalTracks = syncState?.totalTracks ?? 0
   const transferredCount = syncState?.transferredTrackIds.length ?? 0
   const totalBytes = syncState?.totalBytes ?? 0
@@ -131,13 +138,15 @@ export function PlaylistSyncModal({
                 </div>
                 <div className="min-w-0">
                   <Dialog.Title asChild>
-                    <h2 className="text-sm font-bold text-white">Send Playlist to Mobile</h2>
+                    <h2 className="text-sm font-bold text-white">{modalTitle}</h2>
                   </Dialog.Title>
                   <Dialog.Description asChild>
                     <p className="mt-0.5 truncate text-xs text-slate-400">
                       {syncState?.playlistName
                         ? `${syncState.playlistName} · ${totalTracks} ${totalTracks === 1 ? 'track' : 'tracks'} · ${formatBytes(totalBytes)}`
-                        : 'Preparing Wi-Fi playlist transfer…'}
+                        : isTracksSource
+                          ? 'Preparing Wi-Fi track transfer…'
+                          : 'Preparing Wi-Fi playlist transfer…'}
                     </p>
                   </Dialog.Description>
                 </div>
@@ -165,7 +174,9 @@ export function PlaylistSyncModal({
                 <div className="flex items-start gap-2.5 rounded-xl border border-rose-500/35 bg-rose-500/10 p-3.5 text-xs text-rose-100">
                   <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
                   <div>
-                    <p className="font-semibold">Unable to start playlist sync</p>
+                    <p className="font-semibold">
+                      {isTracksSource ? 'Unable to start track sync' : 'Unable to start playlist sync'}
+                    </p>
                     <p className="mt-0.5 text-rose-200/85">{error}</p>
                   </div>
                 </div>
@@ -354,7 +365,10 @@ export function PlaylistSyncModal({
                       />
                     </div>
                     <div className="flex items-center justify-between text-[11px] text-slate-300">
-                      <span>Playlist manifest fetched ({syncState.manifestFetchedCount}×)</span>
+                      <span>
+                        {isTracksSource ? 'Transfer' : 'Playlist'} manifest fetched (
+                        {syncState.manifestFetchedCount}×)
+                      </span>
                       <span className="font-mono tabular-nums">
                         {formatBytes(bytesSent)} sent
                       </span>

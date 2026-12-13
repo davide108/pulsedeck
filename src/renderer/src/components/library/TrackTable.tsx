@@ -33,6 +33,7 @@ import {
   Pencil,
   Play,
   Shuffle,
+  Smartphone,
   Trash2,
   X
 } from 'lucide-react'
@@ -40,10 +41,12 @@ import { ArtworkCover } from '@/components/common/ArtworkCover'
 import { ContextMenu, type ContextMenuItem } from '@/components/common/ContextMenu'
 import { EnergyMeter } from '@/components/common/EnergyMeter'
 import { KeyBadge } from '@/components/common/KeyBadge'
+import { PlaylistSyncModal } from '@/components/library/PlaylistSyncModal'
 import { useLibraryStore } from '@/store/useLibraryStore'
 import { usePlayerStore } from '@/store/usePlayerStore'
 import type {
   PlaylistRecord,
+  PlaylistSyncSource,
   TrackMetadataUpdateInput,
   TrackQueryFilter,
   TrackRecord,
@@ -410,6 +413,7 @@ export function TrackTable({
   const [batchGenre, setBatchGenre] = useState('')
   const [batchYear, setBatchYear] = useState('')
   const [batchSaving, setBatchSaving] = useState(false)
+  const [syncSource, setSyncSource] = useState<PlaylistSyncSource | null>(null)
 
   const [contextState, setContextState] = useState<{
     x: number
@@ -769,6 +773,28 @@ export function TrackTable({
         children: playlistChildren
       },
       {
+        id: 'send-to-mobile',
+        label:
+          selectedIds.has(track.id) && selectedTracks.length > 1
+            ? `Send ${selectedTracks.length} Songs to Mobile`
+            : 'Send to Mobile',
+        icon: <Smartphone className="h-3.5 w-3.5" />,
+        onClick: () => {
+          if (selectedIds.has(track.id) && selectedTracks.length > 1) {
+            setSyncSource({
+              type: 'tracks',
+              trackIds: selectedTracks.map((t) => t.id)
+            })
+          } else {
+            setSyncSource({
+              type: 'tracks',
+              trackIds: [track.id],
+              name: track.title
+            })
+          }
+        }
+      },
+      {
         id: 'reveal',
         label: `Reveal in ${getFileManagerLabel()}`,
         icon: <FolderOpen className="h-3.5 w-3.5" />,
@@ -791,6 +817,8 @@ export function TrackTable({
     contextState,
     playlists,
     tracks,
+    selectedIds,
+    selectedTracks,
     addTrackToPlaylist,
     playTrack,
     crossfadeToTrack,
@@ -1050,6 +1078,22 @@ export function TrackTable({
           <button
             type="button"
             onClick={() => {
+              setBatchPlaylistOpen(false)
+              setSyncSource({
+                type: 'tracks',
+                trackIds: selectedTracks.map((t) => t.id),
+                name: selectedTracks.length === 1 ? selectedTracks[0].title : undefined
+              })
+            }}
+            className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-white/10 bg-surfaceInset px-2.5 text-xs font-medium text-slate-200 hover:bg-white/10 hover:text-white transition-colors"
+          >
+            <Smartphone className="h-3.5 w-3.5 text-accentGlow" />
+            <span>Send to Mobile</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
               setSelectedIds(new Set())
               setBatchPlaylistOpen(false)
             }}
@@ -1194,6 +1238,8 @@ export function TrackTable({
           onClose={() => setContextState(null)}
         />
       )}
+
+      <PlaylistSyncModal source={syncSource} onClose={() => setSyncSource(null)} />
     </div>
   )
 }

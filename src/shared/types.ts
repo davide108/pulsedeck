@@ -696,6 +696,7 @@ export interface PartySessionState {
 export type PlaylistSyncSource =
   | { type: 'playlist'; playlistId: number }
   | { type: 'liked' }
+  | { type: 'tracks'; trackIds: number[]; name?: string }
 
 export interface PlaylistSyncTrackItem {
   index: number
@@ -721,7 +722,7 @@ export interface PlaylistSyncManifest {
   protocolVersion: 1
   sessionId: string
   hostName: string
-  sourceType: 'playlist' | 'liked'
+  sourceType: 'playlist' | 'liked' | 'tracks'
   playlistName: string
   description: string | null
   totalTracks: number

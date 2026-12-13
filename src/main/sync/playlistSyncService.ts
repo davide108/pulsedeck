@@ -217,6 +217,31 @@ export class PlaylistSyncService {
         playlistId: source.playlistId,
         includeMissing: false
       })
+    } else if (source.type === 'tracks') {
+      const seenIds = new Set<number>()
+      const resolvedTracks: TrackRecord[] = []
+      for (const rawId of source.trackIds) {
+        const id = Number(rawId)
+        if (!Number.isInteger(id) || id <= 0 || seenIds.has(id)) continue
+        seenIds.add(id)
+        const track = this.repos.tracks.getById(id)
+        if (track && !track.isMissing) {
+          resolvedTracks.push(track)
+        }
+      }
+      queryTracks = resolvedTracks
+      const customName = source.name?.trim()
+      if (customName) {
+        playlistName = customName
+      } else if (resolvedTracks.length === 1) {
+        playlistName = resolvedTracks[0].title
+      } else {
+        playlistName = `${resolvedTracks.length} Selected Songs`
+      }
+      description =
+        resolvedTracks.length === 1
+          ? resolvedTracks[0].artist
+          : 'Selected songs sent from PulseDeck Desktop'
     } else {
       queryTracks = this.repos.tracks.query({
         smartView: 'liked',
@@ -282,7 +307,20 @@ export class PlaylistSyncService {
     }
 
     if (manifestTracks.length === 0) {
-      throw new Error('No playable audio files found on disk for this playlist.')
+      throw new Error(
+        source.type === 'tracks'
+          ? 'No playable audio files found on disk for the selected songs.'
+          : 'No playable audio files found on disk for this playlist.'
+      )
+    }
+
+    if (source.type === 'tracks' && !source.name?.trim()) {
+      if (manifestTracks.length === 1) {
+        playlistName = manifestTracks[0].title
+        description = manifestTracks[0].artist
+      } else {
+        playlistName = `${manifestTracks.length} Selected Songs`
+      }
     }
 
     const sessionId = crypto.randomUUID()
@@ -623,8 +661,8 @@ export class PlaylistSyncService {
     <h1>${escapeHtml(session.playlistName)}</h1>
     <p>Scan this QR code from <strong>PulseDeck Mobile → Playlists → Import from PC</strong>, or enter the host address and 4-digit PIN below inside the mobile app.</p>
     <div class="box">
-      <div class="label">Playlist</div>
-      <div class="value">${escapeHtml(session.playlistName)} (${session.manifest.totalTracks} tracks)</div>
+      <div class="label">${session.source.type === 'tracks' ? 'Selection' : 'Playlist'}</div>
+      <div class="value">${escapeHtml(session.playlistName)} (${session.manifest.totalTracks} ${session.manifest.totalTracks === 1 ? 'track' : 'tracks'})</div>
     </div>
     <div class="box">
       <div class="label">Host Sync Link</div>

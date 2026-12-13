@@ -278,4 +278,52 @@ describe('PlaylistSyncService HTTP Server & Transfer Flow', () => {
     expect(manifest.sourceType).toBe('liked')
     expect(manifest.tracks.map((t) => t.trackId)).toEqual([env.t2.id])
   })
+
+  it('supports exporting a single track or multiple selected tracks over Wi-Fi', async () => {
+    const env = await setupEnvironment()
+
+    // Single track
+    const singleState = await env.service.startPlaylist({
+      type: 'tracks',
+      trackIds: [env.t1.id]
+    })
+    expect(singleState.active).toBe(true)
+    expect(singleState.playlistName).toBe('Track One')
+    expect(singleState.totalTracks).toBe(1)
+
+    const singleBaseUrl = `http://127.0.0.1:${singleState.port}`
+    const singleRes = await fetch(`${singleBaseUrl}/api/sync/v1/manifest?token=${singleState.token}`)
+    expect(singleRes.status).toBe(200)
+    const singleManifest = (await singleRes.json()) as PlaylistSyncManifest
+    expect(singleManifest.sourceType).toBe('tracks')
+    expect(singleManifest.playlistName).toBe('Track One')
+    expect(singleManifest.tracks.map((t) => t.trackId)).toEqual([env.t1.id])
+
+    // Outside track must remain blocked
+    const blockedRes = await fetch(
+      `${singleBaseUrl}/api/sync/v1/tracks/${env.tOut.id}/file?token=${singleState.token}`
+    )
+    expect(blockedRes.status).toBe(404)
+
+    // Multiple selected tracks (order preserved, duplicate IDs deduplicated)
+    const multiState = await env.service.startPlaylist({
+      type: 'tracks',
+      trackIds: [env.t2.id, env.t1.id, env.t2.id]
+    })
+    expect(multiState.active).toBe(true)
+    expect(multiState.playlistName).toBe('2 Selected Songs')
+    expect(multiState.totalTracks).toBe(2)
+
+    const multiBaseUrl = `http://127.0.0.1:${multiState.port}`
+    const multiRes = await fetch(`${multiBaseUrl}/api/sync/v1/manifest?token=${multiState.token}`)
+    expect(multiRes.status).toBe(200)
+    const multiManifest = (await multiRes.json()) as PlaylistSyncManifest
+    expect(multiManifest.sourceType).toBe('tracks')
+    expect(multiManifest.tracks.map((t) => t.trackId)).toEqual([env.t2.id, env.t1.id])
+
+    // Empty selection throws a clear error
+    await expect(
+      env.service.startPlaylist({ type: 'tracks', trackIds: [] })
+    ).rejects.toThrow('No playable audio files found on disk for the selected songs.')
+  })
 })

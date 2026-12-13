@@ -797,6 +797,96 @@ describe('PulseDeck 2.0 Phase 2 — Adaptive Shell, Command Palette, Library & T
     expect(container.textContent).toContain('Audio Output & PFL Routing')
   })
 
+  it('TrackTable supports sending single or multiple selected songs to mobile via context menu and batch bar', async () => {
+    const t1 = makeTrack(11, { title: 'Midnight Pulse', artist: 'Kaelen Vance' })
+    const t2 = makeTrack(12, { title: 'Glass Horizon', artist: 'Sora' })
+    const startPlaylist = vi.fn(
+      async (source: Parameters<typeof window.api.sync.startPlaylist>[0]): Promise<PlaylistSyncSessionState> => ({
+        active: true,
+        sessionId: 'sess-tracks',
+        source,
+        playlistName:
+          source.type === 'tracks' && source.trackIds.length === 1
+            ? 'Midnight Pulse'
+            : '2 Selected Songs',
+        totalTracks: source.type === 'tracks' ? source.trackIds.length : 0,
+        totalBytes: 8_000_000,
+        port: 4546,
+        primaryUrl: 'http://192.168.1.50:4546',
+        syncUrl: 'http://192.168.1.50:4546/sync?token=abc',
+        allUrls: ['http://192.168.1.50:4546'],
+        qrSvgDataUrl: null,
+        pin: '1234',
+        token: 'abc',
+        manifestFetchedCount: 0,
+        transferredTrackIds: [],
+        bytesSent: 0,
+        currentTransferTrackTitle: null,
+        lastClientActivityAt: null,
+        completion: null
+      })
+    )
+    window.api.sync.startPlaylist = startPlaylist
+
+    useLibraryStore.setState({ tracks: [t1, t2], allTracks: [t1, t2] })
+    const { container } = await mount(React.createElement(TrackTable))
+
+    // 1. Right-click single track -> "Send to Mobile"
+    const rows = container.querySelectorAll('[data-track-row]')
+    expect(rows.length).toBe(2)
+    await act(async () => {
+      rows[0].dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 50, clientY: 50 }))
+    })
+    const sendMenuBtn = Array.from(document.body.querySelectorAll('button')).find(
+      (b) => b.textContent?.trim() === 'Send to Mobile'
+    ) as HTMLButtonElement
+    expect(sendMenuBtn).toBeDefined()
+    await act(async () => {
+      sendMenuBtn.click()
+    })
+    expect(startPlaylist).toHaveBeenCalledWith({
+      type: 'tracks',
+      trackIds: [11],
+      name: 'Midnight Pulse'
+    })
+    expect(document.body.textContent).toContain('Send Song to Mobile')
+
+    // Close modal
+    const closeModalBtn = document.body.querySelector(
+      'button[aria-label="Close Wi-Fi sync modal"]'
+    ) as HTMLButtonElement
+    await act(async () => {
+      closeModalBtn.click()
+    })
+
+    // 2. Select both tracks via checkboxes -> click "Send to Mobile" in Floating Batch Action Bar
+    const checkboxes = Array.from(
+      container.querySelectorAll('[data-track-row] input[type="checkbox"]')
+    ) as HTMLInputElement[]
+    expect(checkboxes.length).toBe(2)
+    await act(async () => {
+      checkboxes[0].click()
+    })
+    await act(async () => {
+      checkboxes[1].click()
+    })
+    const batchRegion = container.querySelector('[aria-label="Batch track actions"]') as HTMLElement
+    expect(batchRegion).not.toBeNull()
+    const batchSendBtn = Array.from(batchRegion.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('Send to Mobile')
+    ) as HTMLButtonElement
+    expect(batchSendBtn).toBeDefined()
+    await act(async () => {
+      batchSendBtn.click()
+    })
+    expect(startPlaylist).toHaveBeenLastCalledWith({
+      type: 'tracks',
+      trackIds: [11, 12],
+      name: undefined
+    })
+    expect(document.body.textContent).toContain('Send Songs to Mobile')
+  })
+
   it('2.0-P2 Static Guard: all Phase 2 files uphold Layered Studio Slate surface tokens and WCAG contrast rules', () => {
     const phase2Files = [
       'src/renderer/src/components/layout/TitleBar.tsx',

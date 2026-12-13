@@ -1,6 +1,6 @@
 # PulseDeck Wi-Fi Playlist Sync Protocol (v1)
 
-PulseDeck Desktop exposes an ephemeral local LAN HTTP server (`PlaylistSyncService`) when the user clicks **Send to Mobile** on a custom Playlist or **Liked Songs**.
+PulseDeck Desktop exposes an ephemeral local LAN HTTP server (`PlaylistSyncService`) when the user clicks **Send to Mobile** on a custom Playlist, **Liked Songs**, or one or more selected songs (via right-click menu or multi-select batch bar).
 
 Default preferred port: **`4546`** (automatically falls back to an OS-assigned ephemeral port if `4546` is busy).
 
@@ -43,7 +43,7 @@ Returns the playlist metadata and ordered track list (`PlaylistSyncManifest`):
   "protocolVersion": 1,
   "sessionId": "uuid",
   "hostName": "DESKTOP-PC",
-  "sourceType": "playlist",
+  "sourceType": "playlist", // "playlist" | "liked" | "tracks"
   "playlistName": "Night Drive",
   "description": null,
   "totalTracks": 24,
@@ -102,5 +102,5 @@ Returns `200 OK` `{ "ok": true }`.
    - Try matching an existing `MobileTrack` on the phone by exact normalized `filename` (case-insensitive), falling back to normalized `title` + `artist` (+ duration within ±2s if available).
    - If matched, reuse that local `MobileTrack.id` (no audio transfer needed).
    - If not matched, download `baseUrl + item.downloadPath` (with `X-Sync-Token` / `X-Sync-Pin`) into a PulseDeck synced music folder on the phone (e.g., `PulseDeck Sync/<Playlist Name>/<filename>`), optionally fetch `item.artworkPath`, and insert/index the track into mobile SQLite.
-3. Create (or update) the mobile playlist with `manifest.playlistName` and insert all resolved track IDs in `manifest.tracks` order (or mark them liked if `manifest.sourceType === 'liked'` or add as a playlist).
+3. Create (or update) the mobile playlist with `manifest.playlistName` and insert all resolved track IDs in `manifest.tracks` order (or mark them liked if `manifest.sourceType === 'liked'`, or import directly into the library / optional selection folder if `manifest.sourceType === 'tracks'`).
 4. `POST /api/sync/v1/complete` with `{ matchedCount, downloadedCount, skippedCount, deviceName }`.
