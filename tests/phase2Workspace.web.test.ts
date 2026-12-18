@@ -508,6 +508,19 @@ describe('PulseDeck 2.0 Phase 2 — Adaptive Shell, Command Palette, Library & T
     expect(sidebarButtons.some((b) => b.textContent?.trim() === 'Settings')).toBe(false)
     expect(sidebarButtons.some((b) => b.textContent?.includes('DJ Booth'))).toBe(false)
     expect(sidebarContainer.textContent).not.toContain('DJ Engine')
+
+    // Clicking "Manage Folders" in Sidebar opens Settings > Library & DSP Analyzer (not Crate)
+    useLibraryStore.setState({ workspaceMode: 'listen', activeView: 'tracks', activeSettingsTab: 'appearance' })
+    const manageFoldersBtn = sidebarContainer.querySelector(
+      'button[title="Manage Folders"]'
+    ) as HTMLButtonElement
+    expect(manageFoldersBtn).not.toBeNull()
+    await act(async () => {
+      manageFoldersBtn.click()
+    })
+    expect(useLibraryStore.getState().activeView).toBe('settings')
+    expect(useLibraryStore.getState().activeSettingsTab).toBe('library')
+    expect(useLibraryStore.getState().workspaceMode).toBe('listen')
   })
 
   it('2.0-P2-02: CommandPalette toggles via Ctrl+K, searches tracks/DJ actions/settings, executes actions, and closes on Escape', async () => {
@@ -773,6 +786,29 @@ describe('PulseDeck 2.0 Phase 2 — Adaptive Shell, Command Palette, Library & T
     })
     expect(document.documentElement.style.fontSize).toBe('15px')
     expect(document.documentElement.dataset.fontSizePreset).toBe('compact')
+
+    // Switch to Library & DSP Analyzer tab -> inline Watched Folders manager with Add / Remove controls
+    useLibraryStore.setState({
+      folders: [
+        {
+          id: 1,
+          path: 'C:\\Music\\House',
+          name: 'House',
+          isActive: true,
+          lastScannedAt: Date.now(),
+          createdAt: Date.now(),
+          trackCount: 42
+        }
+      ]
+    })
+    const libraryTab = tabs.find((t) => t.textContent?.includes('Library')) as HTMLButtonElement
+    await act(async () => {
+      libraryTab.click()
+    })
+    expect(container.textContent).toContain('Watched Folders')
+    expect(container.textContent).toContain('Add Folder')
+    expect(container.textContent).toContain('House')
+    expect(container.querySelector('button[aria-label="Remove House"]')).not.toBeNull()
 
     // Switch to Audio Output & PFL tab
     const audioTab = tabs.find((t) => t.textContent?.includes('Audio Output')) as HTMLButtonElement

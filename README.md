@@ -35,21 +35,21 @@ A sleek, **Layered Studio Slate** desktop music player and DJ instrument for **W
 Download the latest installers from the [**Releases**](https://github.com/davide108/pulsedeck/releases/latest) page:
 
 ### Windows (10 / 11 x64)
-- **`PulseDeck-Setup-2.0.2.exe`** — Standard Windows installer (Start Menu & Desktop shortcuts, uninstaller, and automatic in-app updates)
-- **`PulseDeck-2.0.2-portable.exe`** — Portable executable (runs directly without installation)
+- **`PulseDeck-Setup-2.0.3.exe`** — Standard Windows installer (Start Menu & Desktop shortcuts, uninstaller, and automatic in-app updates)
+- **`PulseDeck-2.0.3-portable.exe`** — Portable executable (runs directly without installation)
 
 > **Windows SmartScreen Note:** Because PulseDeck is currently unsigned, Windows may display *"Windows protected your PC"* on first launch. Click **More info** → **Run anyway** to proceed.
 
 ### macOS (Apple Silicon & Intel)
-- **`PulseDeck-2.0.2-mac-arm64.dmg`** — For Apple Silicon Macs (M1 / M2 / M3 / M4)
-- **`PulseDeck-2.0.2-mac-x64.dmg`** — For Intel Macs
+- **`PulseDeck-2.0.3-mac-arm64.dmg`** — For Apple Silicon Macs (M1 / M2 / M3 / M4)
+- **`PulseDeck-2.0.3-mac-x64.dmg`** — For Intel Macs
 
 > **macOS Gatekeeper Note:** Because builds are currently unsigned/notarized, macOS may warn that the app cannot be verified on first launch. Open **System Settings → Privacy & Security → Open Anyway**, or run `xattr -cr /Applications/PulseDeck.app` after dragging PulseDeck into Applications.
 
 ### Linux (x64 — Ubuntu, Debian, Fedora, Arch, Mint, openSUSE)
-- **`PulseDeck-2.0.2-linux-x86_64.AppImage`** (`.AppImage`) — Universal runnable for all major Linux distros with **automatic in-app updates** (`chmod +x PulseDeck-2.0.2-linux-x86_64.AppImage && ./PulseDeck-2.0.2-linux-x86_64.AppImage`; on Ubuntu 24.04+, install `libfuse2t64` / `libfuse2` if needed)
-- **`PulseDeck-2.0.2-linux-amd64.deb`** (`.deb`) — Ubuntu, Debian, Linux Mint, Pop!_OS with **automatic in-app updates** (`sudo apt install ./PulseDeck-2.0.2-linux-*.deb`)
-- **`PulseDeck-2.0.2-linux-x86_64.rpm`** (`.rpm`) — Fedora, RHEL, Nobara, openSUSE with **automatic in-app updates** (`sudo dnf install ./PulseDeck-2.0.2-linux-*.rpm`)
+- **`PulseDeck-2.0.3-linux-x86_64.AppImage`** (`.AppImage`) — Universal runnable for all major Linux distros with **automatic in-app updates** (`chmod +x PulseDeck-2.0.3-linux-x86_64.AppImage && ./PulseDeck-2.0.3-linux-x86_64.AppImage`; on Ubuntu 24.04+, install `libfuse2t64` / `libfuse2` if needed)
+- **`PulseDeck-2.0.3-linux-amd64.deb`** (`.deb`) — Ubuntu, Debian, Linux Mint, Pop!_OS with **automatic in-app updates** (`sudo apt install ./PulseDeck-2.0.3-linux-*.deb`)
+- **`PulseDeck-2.0.3-linux-x86_64.rpm`** (`.rpm`) — Fedora, RHEL, Nobara, openSUSE with **automatic in-app updates** (`sudo dnf install ./PulseDeck-2.0.3-linux-*.rpm`)
 
 ---
 
@@ -75,7 +75,7 @@ Download the latest installers from the [**Releases**](https://github.com/davide
 - **Inline Track Inspector:** Click any track to inspect and edit Title, Artist, Album, Genre, BPM, Camelot Key, Cover Artwork, ReplayGain, and Hot Cue status right inside the Crate view.
 
 ### DJ Booth 2.0, Dual-Deck Mixing & Optional Auto-Mix
-- **Stacked Parallel Dual Waveforms & Hardware Mixer:** View **Deck A** and **Deck B** phase-aligned waveforms stacked side-by-side at the top above a centered hardware-style mixer with **SVG Rotary EQ & Bipolar Color Filter Knobs**, stereo VU meters, channel volume faders, collapsible **Performance Pads** (**Loop 4/8/16**, **Hot Cues 1–4**, **Beatgrid Align/Nudge**), and an interactive **Crossfader** (`A` / `50/50` / `B`).
+- **Stacked Parallel Dual Waveforms, Scratchable Vinyl Platters & Hardware Mixer:** View **Deck A** and **Deck B** phase-aligned waveforms stacked side-by-side at the top above spinning 33⅓ RPM **scratchable vinyl platters** (with forward/reverse Web Audio scratching and album-art center labels), a centered hardware-style mixer with **SVG Rotary EQ & Bipolar Color Filter Knobs**, stereo VU meters, channel volume faders, collapsible **Performance Pads** (**Loop 4/8/16**, **Hot Cues 1–4**, **Beatgrid Align/Nudge**), and an interactive **Crossfader** (`A` / `50/50` / `B`).
 - **4 Switchable Deck Color Pairings:** Customize Deck A/B colors in **Settings → Appearance & Theme** (Warm Amber + Crisp Teal default, Cobalt Blue + Coral Red, Copper Orange + Ice Steel, and Emerald + Sunset Gold).
 - **Audio Output Device Selector & Headphone Cue (PFL):** Choose your **Main Audio Output Device** and a separate **Headphone Cue (Pre-Fade Listen)** device (e.g., USB headphones) via `setSinkId` in **Settings → Audio Output & PFL**, with per-deck **PFL** toggles and an independent **Headphone Cue Volume** slider.
 - **Opt-In Harmonic Auto-Mix (`D`):** Toggle **Auto-Mix** anytime to blend tracks automatically at outro cues using BPM proximity (including half/double-time), Camelot Wheel harmony, genre/energy flow, and anti-repeat scoring with **Equal-Power**, **Bass-Swap**, or **Quick Cut** transitions (**Mix Next** controls surface automatically whenever Auto-Mix is active).

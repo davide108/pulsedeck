@@ -20,6 +20,7 @@ import { usePlayerStore } from '@/store/usePlayerStore'
 
 export function Sidebar() {
   const activeView = useLibraryStore((s) => s.activeView)
+  const activeSettingsTab = useLibraryStore((s) => s.activeSettingsTab)
   const activeSmartView = useLibraryStore((s) => s.activeSmartView)
   const selectedPlaylistId = useLibraryStore((s) => s.selectedPlaylistId)
   const filterFolderId = useLibraryStore((s) => s.filter.folderId)
@@ -28,6 +29,7 @@ export function Sidebar() {
   const facets = useLibraryStore((s) => s.facets)
   const scanProgress = useLibraryStore((s) => s.scanProgress)
   const setView = useLibraryStore((s) => s.setView)
+  const openSettingsTab = useLibraryStore((s) => s.openSettingsTab)
   const setFilter = useLibraryStore((s) => s.setFilter)
   const createPlaylist = useLibraryStore((s) => s.createPlaylist)
 
@@ -214,7 +216,7 @@ export function Sidebar() {
           'Folders',
           <button
             type="button"
-            onClick={() => setView('folders')}
+            onClick={() => openSettingsTab('library')}
             title="Manage watched folders"
             className="rounded p-0.5 text-slate-400 hover:bg-white/10 hover:text-white"
           >
@@ -225,9 +227,9 @@ export function Sidebar() {
         <div className="space-y-0.5">
           <button
             type="button"
-            onClick={() => setView('folders')}
+            onClick={() => openSettingsTab('library')}
             title="Manage Folders"
-            className={navItemClass(activeView === 'folders')}
+            className={navItemClass(activeView === 'settings' && activeSettingsTab === 'library')}
           >
             <FolderCog className="h-4 w-4 shrink-0" />
             {!sidebarCollapsed && (
@@ -252,7 +254,7 @@ export function Sidebar() {
                   type="button"
                   onClick={() => {
                     if (!folder.isActive) {
-                      setView('folders')
+                      openSettingsTab('library')
                       return
                     }
                     setFilter({ folderId: folder.id })

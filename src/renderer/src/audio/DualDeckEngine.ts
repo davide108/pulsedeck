@@ -117,6 +117,11 @@ interface InternalDeckState {
   pflGain: GainNode
   loadController: AbortController | null
   loadSeq: number
+  isScratching: boolean
+  scratchWasPlaying: boolean
+  scratchSource: AudioBufferSourceNode | null
+  scratchGain: GainNode | null
+  lastScratchGrainMs: number
 }
 
 interface ActiveTransitionState {
@@ -450,7 +455,12 @@ export class DualDeckEngine {
         crossfadeGain,
         pflGain,
         loadController: null,
-        loadSeq: 0
+        loadSeq: 0,
+        isScratching: false,
+        scratchWasPlaying: false,
+        scratchSource: null,
+        scratchGain: null,
+        lastScratchGrainMs: 0
       }
     }
 
@@ -610,7 +620,51 @@ export class DualDeckEngine {
     return seq === this.cueSyncSeq && !this.disposed
   }
 
+  private stopScratchGrain(deck: InternalDeckState): void {
+    const src = deck.scratchSource
+    const gain = deck.scratchGain
+    deck.scratchSource = null
+    deck.scratchGain = null
+    if (gain && this.ctx) {
+      try {
+        const now = this.ctx.currentTime
+        gain.gain.cancelScheduledValues(now)
+        gain.gain.setValueAtTime(gain.gain.value, now)
+        gain.gain.linearRampToValueAtTime(0, now + 0.008)
+      } catch {
+        // Ignore ramp errors
+      }
+    }
+    if (src) {
+      src.onended = null
+      try {
+        src.stop(this.ctx ? this.ctx.currentTime + 0.01 : undefined)
+      } catch {
+        // Ignore already stopped
+      }
+      setTimeout(() => {
+        try {
+          src.disconnect()
+        } catch {
+          // Ignore disconnect errors
+        }
+        try {
+          gain?.disconnect()
+        } catch {
+          // Ignore disconnect errors
+        }
+      }, 24)
+    } else if (gain) {
+      try {
+        gain.disconnect()
+      } catch {
+        // Ignore disconnect errors
+      }
+    }
+  }
+
   private stopAndDisconnectSource(deck: InternalDeckState): void {
+    this.stopScratchGrain(deck)
     const src = deck.source
     if (!src) return
     deck.source = null
@@ -1362,6 +1416,165 @@ export class DualDeckEngine {
     ) {
       deck.status = 'playing'
       this.startDeckSource(deck, clamped, deck.playbackRate, deck.rateRamp)
+    }
+  }
+
+  startDeckScratch(deckId: DeckId): void {
+    if (this.disposed || !this.decks) return
+    const deck = this.decks[deckId]
+    if (!deck.track) return
+
+    void this.ensureRunningContext()
+
+    if (
+      this.transition &&
+      (this.transition.fromDeck === deckId || this.transition.toDeck === deckId)
+    ) {
+      this.cancelTransitionKeepBothDecks()
+    }
+
+    const wasPlaying =
+      deck.status === 'playing' ||
+      deck.status === 'fading-in' ||
+      deck.status === 'fading-out'
+
+    if (wasPlaying) {
+      this.syncDeckPlayhead(deck)
+    }
+    this.stopAndDisconnectSource(deck)
+
+    deck.isScratching = true
+    deck.scratchWasPlaying = wasPlaying
+    deck.status = 'paused'
+    if (this.ctx) {
+      deck.lastSyncAudioTime = this.ctx.currentTime
+    }
+  }
+
+  scratchDeck(deckId: DeckId, deltaSec: number, velocityRatio = 1): void {
+    if (this.disposed || !this.decks) return
+    const deck = this.decks[deckId]
+    if (!deck.track || !Number.isFinite(deltaSec)) return
+
+    if (!deck.isScratching) {
+      this.startDeckScratch(deckId)
+    }
+
+    const maxDur = deck.duration > 0 ? deck.duration : deck.track.duration
+    if (maxDur <= 0) return
+
+    const prevPos = deck.playheadPosSec
+    const nextPos = clamp(prevPos + deltaSec, 0, Math.max(0, maxDur - 0.02))
+    deck.playheadPosSec = nextPos
+    if (this.ctx) {
+      deck.lastSyncAudioTime = this.ctx.currentTime
+    }
+
+    // Play a short click-free forward or reversed vinyl scratch grain from the decoded AudioBuffer
+    const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now()
+    if (
+      !deck.buffer ||
+      !this.ctx ||
+      this.ctx.state !== 'running' ||
+      Math.abs(deltaSec) < 0.0015 ||
+      nowMs - deck.lastScratchGrainMs < 24
+    ) {
+      return
+    }
+    deck.lastScratchGrainMs = nowMs
+
+    const ctx = this.ctx
+    const buffer = deck.buffer
+    const sampleRate = buffer.sampleRate
+    const isReverse = deltaSec < 0
+    const grainSec = clamp(Math.max(0.05, Math.abs(deltaSec) * 1.4), 0.045, 0.095)
+    const grainFrames = Math.max(128, Math.floor(grainSec * sampleRate))
+    const totalFrames = buffer.length
+    if (totalFrames <= 128) return
+
+    const startFrame = clamp(
+      isReverse
+        ? Math.floor(nextPos * sampleRate)
+        : Math.floor(prevPos * sampleRate),
+      0,
+      Math.max(0, totalFrames - grainFrames)
+    )
+    const actualFrames = Math.min(grainFrames, totalFrames - startFrame)
+    if (actualFrames < 64) return
+
+    try {
+      const grainBuffer = ctx.createBuffer(buffer.numberOfChannels, actualFrames, sampleRate)
+      const fadeFrames = Math.min(Math.floor(sampleRate * 0.004), Math.floor(actualFrames / 4))
+
+      for (let ch = 0; ch < buffer.numberOfChannels; ch++) {
+        const srcData = buffer.getChannelData(ch)
+        const dstData = grainBuffer.getChannelData(ch)
+        if (isReverse) {
+          for (let i = 0; i < actualFrames; i++) {
+            dstData[i] = srcData[startFrame + actualFrames - 1 - i]
+          }
+        } else {
+          dstData.set(srcData.subarray(startFrame, startFrame + actualFrames))
+        }
+        // Smooth short edge fade to prevent clicks/pops
+        for (let i = 0; i < fadeFrames; i++) {
+          const env = i / fadeFrames
+          dstData[i] *= env
+          dstData[actualFrames - 1 - i] *= env
+        }
+      }
+
+      this.stopScratchGrain(deck)
+
+      const grainSrc = ctx.createBufferSource()
+      grainSrc.buffer = grainBuffer
+      const absVel = Number.isFinite(velocityRatio) ? Math.abs(velocityRatio) : 1
+      grainSrc.playbackRate.setValueAtTime(clamp(absVel, 0.35, 2.6), ctx.currentTime)
+
+      const grainGain = ctx.createGain()
+      grainGain.gain.setValueAtTime(0.92, ctx.currentTime)
+
+      grainSrc.connect(grainGain)
+      grainGain.connect(deck.lowEq)
+
+      grainSrc.onended = () => {
+        if (deck.scratchSource === grainSrc) {
+          deck.scratchSource = null
+          deck.scratchGain = null
+        }
+        try {
+          grainSrc.disconnect()
+          grainGain.disconnect()
+        } catch {
+          // Ignore cleanup errors
+        }
+      }
+
+      deck.scratchSource = grainSrc
+      deck.scratchGain = grainGain
+      grainSrc.start(ctx.currentTime)
+    } catch {
+      // Ignore transient Web Audio grain errors
+    }
+  }
+
+  endDeckScratch(deckId: DeckId): void {
+    if (this.disposed || !this.decks) return
+    const deck = this.decks[deckId]
+    if (!deck.isScratching) return
+
+    this.stopScratchGrain(deck)
+    const shouldResume = deck.scratchWasPlaying
+    deck.isScratching = false
+    deck.scratchWasPlaying = false
+
+    if (shouldResume && deck.track && deck.buffer) {
+      const maxDur = deck.duration > 0 ? deck.duration : deck.track.duration
+      const resumeOffset = clamp(deck.playheadPosSec, 0, Math.max(0, maxDur - 0.05))
+      deck.status = 'playing'
+      this.startDeckSource(deck, resumeOffset, deck.playbackRate, deck.rateRamp)
+    } else {
+      deck.status = deck.track ? 'paused' : 'idle'
     }
   }
 

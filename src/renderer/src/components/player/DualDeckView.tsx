@@ -37,6 +37,7 @@ import { EnergyMeter } from '@/components/common/EnergyMeter'
 import { KeyBadge } from '@/components/common/KeyBadge'
 import { RotaryKnob } from '@/components/player/RotaryKnob'
 import { StackedDualWaveform } from '@/components/player/StackedDualWaveform'
+import { VinylPlatter } from '@/components/player/VinylPlatter'
 import { useLibraryStore } from '@/store/useLibraryStore'
 import { usePartyStore } from '@/store/usePartyStore'
 import { usePlayerStore } from '@/store/usePlayerStore'
@@ -236,33 +237,37 @@ const VerticalChannelFader = memo(function VerticalChannelFader({
   onChange: (gain: number) => void
 }) {
   const isDeckA = deckId === 'A'
-  const pct = Math.max(0, Math.min(100, value * 100))
+  const clampedVal = Math.max(0, Math.min(1, Number.isFinite(value) ? value : 1))
+  const pct = clampedVal * 100
 
   return (
     <div className="flex flex-col items-center gap-1">
-      <div className="relative flex h-24 w-7 items-center justify-center rounded-lg border border-white/[0.08] bg-surfaceInset focus-within:ring-2 focus-within:ring-accent">
+      <div className="relative flex h-24 w-7 items-center justify-center rounded-md border border-white/[0.08] bg-surfaceInset focus-within:ring-2 focus-within:ring-accent">
         {/* Vertical rail */}
-        <div className="pointer-events-none relative h-20 w-1.5 overflow-hidden rounded-full bg-white/10">
+        <div className="pointer-events-none relative h-[76px] w-1.5 overflow-hidden rounded-sm bg-white/10">
           <div
-            className={`absolute right-0 bottom-0 left-0 rounded-full ${
+            className={`absolute right-0 bottom-0 left-0 rounded-sm ${
               isDeckA ? 'bg-deckA' : 'bg-deckB'
             }`}
             style={{ height: `${pct}%` }}
           />
         </div>
-        {/* Fader cap */}
+        {/* Crisp hardware fader cap matching track corner geometry */}
         <div
-          className={`pointer-events-none absolute left-1/2 h-3 w-5 -translate-x-1/2 translate-y-1/2 rounded-sm border bg-slate-100 shadow ${
+          data-testid={`channel-fader-handle-${deckId}`}
+          className={`pointer-events-none absolute left-1/2 flex h-3.5 w-5 -translate-x-1/2 translate-y-1/2 items-center justify-center rounded border bg-slate-100 shadow ${
             isDeckA ? 'border-deckA/90' : 'border-deckB/90'
           }`}
-          style={{ bottom: `${Math.max(8, Math.min(92, pct))}%` }}
-        />
+          style={{ bottom: `calc(11px + (100% - 22px) * ${clampedVal})` }}
+        >
+          <div className="h-0.5 w-2.5 rounded-full bg-surface0/70" />
+        </div>
         <input
           type="range"
           min={0}
           max={1}
           step={0.01}
-          value={value}
+          value={clampedVal}
           onChange={(e) => onChange(Number(e.target.value))}
           onDoubleClick={() => onChange(1)}
           aria-label={`Deck ${deckId} channel volume`}
@@ -283,6 +288,10 @@ interface DeckCardProps {
   onLoadTrack: (track: TrackRecord) => void
   onUnload: () => void
   onTogglePlayPause: () => void
+  onSeek: (timeSec: number) => void
+  onScratchStart: () => void
+  onScratchMove: (deltaSec: number, velocityRatio: number) => void
+  onScratchEnd: () => void
   onSetPlaybackRate: (rate: number) => void
   onNudgePlaybackRate: (delta: number) => void
   onSyncBpm: () => void
@@ -305,6 +314,10 @@ const DeckCard = memo(function DeckCard({
   onLoadTrack,
   onUnload,
   onTogglePlayPause,
+  onSeek,
+  onScratchStart,
+  onScratchMove,
+  onScratchEnd,
   onSetPlaybackRate,
   onNudgePlaybackRate,
   onSyncBpm,
@@ -566,6 +579,21 @@ const DeckCard = memo(function DeckCard({
           </div>
         </div>
       </div>
+
+      {/* Spinning Scratchable Vinyl Platter */}
+      <VinylPlatter
+        deckId={deck.deckId}
+        track={track}
+        isPlaying={isDeckPlaying}
+        currentTime={deck.currentTime}
+        duration={deck.duration}
+        playbackRate={deck.playbackRate}
+        onScratchStart={onScratchStart}
+        onScratchMove={onScratchMove}
+        onScratchEnd={onScratchEnd}
+        onSeek={onSeek}
+        onTogglePlayPause={onTogglePlayPause}
+      />
 
       {/* Core Transport Row: PLAY/PAUSE, CUE, SYNC */}
       <div className="grid grid-cols-3 gap-1.5">
@@ -1032,12 +1060,12 @@ export const CrossfaderControl = memo(function CrossfaderControl({
           <div className="pointer-events-none absolute top-1.5 bottom-1.5 left-1/2 w-0.5 -translate-x-1/2 rounded-full bg-white/35" />
           <div
             data-testid="crossfader-handle"
-            className={`pointer-events-none absolute top-1/2 h-5 w-7 -translate-x-1/2 -translate-y-1/2 rounded-md border border-white/40 bg-slate-100 shadow-lg ${
+            className={`pointer-events-none absolute top-1/2 flex h-5 w-7 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-lg border border-white/40 bg-slate-100 shadow-lg ${
               isDragging ? '' : 'transition-[left] duration-75'
             }`}
-            style={{ left: `${Math.max(5, Math.min(95, displayPos * 100))}%` }}
+            style={{ left: `calc(18px + (100% - 36px) * ${displayPos})` }}
           >
-            <div className="mx-auto mt-1 h-2.5 w-0.5 rounded-full bg-surface0/70" />
+            <div className="h-2.5 w-0.5 rounded-full bg-surface0/70" />
           </div>
           <input
             type="range"
@@ -1117,6 +1145,9 @@ export function DualDeckView({ onOpenPartyTab: _onOpenPartyTab }: { onOpenPartyT
   const unloadDeck = usePlayerStore((s) => s.unloadDeck)
   const toggleDeckPlayPause = usePlayerStore((s) => s.toggleDeckPlayPause)
   const seekDeck = usePlayerStore((s) => s.seekDeck)
+  const startDeckScratch = usePlayerStore((s) => s.startDeckScratch)
+  const scratchDeck = usePlayerStore((s) => s.scratchDeck)
+  const endDeckScratch = usePlayerStore((s) => s.endDeckScratch)
   const setDeckPlaybackRate = usePlayerStore((s) => s.setDeckPlaybackRate)
   const nudgeDeckPlaybackRate = usePlayerStore((s) => s.nudgeDeckPlaybackRate)
   const syncDeckBpm = usePlayerStore((s) => s.syncDeckBpm)
@@ -1172,6 +1203,11 @@ export function DualDeckView({ onOpenPartyTab: _onOpenPartyTab }: { onOpenPartyT
       onTogglePlayPause: () => {
         void toggleDeckPlayPause(deckId)
       },
+      onSeek: (timeSec: number) => seekDeck(deckId, timeSec),
+      onScratchStart: () => startDeckScratch(deckId),
+      onScratchMove: (deltaSec: number, velocityRatio: number) =>
+        scratchDeck(deckId, deltaSec, velocityRatio),
+      onScratchEnd: () => endDeckScratch(deckId),
       onSetPlaybackRate: (rate: number) => setDeckPlaybackRate(deckId, rate),
       onNudgePlaybackRate: (delta: number) => nudgeDeckPlaybackRate(deckId, delta),
       onSyncBpm: () => syncDeckBpm(deckId),
@@ -1203,6 +1239,10 @@ export function DualDeckView({ onOpenPartyTab: _onOpenPartyTab }: { onOpenPartyT
       loadTrackToDeck,
       unloadDeck,
       toggleDeckPlayPause,
+      seekDeck,
+      startDeckScratch,
+      scratchDeck,
+      endDeckScratch,
       setDeckPlaybackRate,
       nudgeDeckPlaybackRate,
       syncDeckBpm,
@@ -1516,7 +1556,7 @@ export function DualDeckView({ onOpenPartyTab: _onOpenPartyTab }: { onOpenPartyT
       />
 
       {/* 3-Column Hardware Console: Deck A | Center Mixer | Deck B */}
-      <div className="grid grid-cols-1 items-start gap-2.5 lg:grid-cols-[1fr_270px_1fr] xl:grid-cols-[1fr_300px_1fr]">
+      <div className="grid flex-1 grid-cols-1 items-stretch gap-2.5 lg:grid-cols-[1fr_270px_1fr] xl:grid-cols-[1fr_300px_1fr]">
         <DeckCard
           deck={deckA}
           oppositeDeck={deckB}
@@ -1527,7 +1567,7 @@ export function DualDeckView({ onOpenPartyTab: _onOpenPartyTab }: { onOpenPartyT
         {/* Center 2-Column Hardware Mixer */}
         <section
           aria-label="Hardware Mixer Console"
-          className="flex flex-col gap-3 rounded-2xl border border-white/[0.08] bg-surface1 p-3"
+          className="flex flex-col justify-between gap-3 rounded-2xl border border-white/[0.08] bg-surface1 p-3"
         >
           {/* Output / Transition Header */}
           <div className="flex items-center justify-between gap-1.5 border-b border-white/[0.06] pb-2 text-[11px]">

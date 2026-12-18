@@ -748,10 +748,107 @@ describe('Phase 3 M2: DJ Booth 2.0 (2.0-P3-02)', () => {
     expect(libPanel.getAttribute('aria-labelledby')).toBe('dj-tab-library')
   })
 
+  it('renders scratchable VinylPlatter above transport controls on both decks and dispatches scratch & seek callbacks', async () => {
+    const trackA = makeTrack(101, { title: 'Midnight Vinyl', artist: 'Kaelen Vance', duration: 240 })
+    const startDeckScratch = vi.fn()
+    const scratchDeck = vi.fn()
+    const endDeckScratch = vi.fn()
+    const seekDeck = vi.fn()
+
+    usePlayerStore.setState({
+      telemetry: {
+        activeDeckId: 'A',
+        crossfader: 0,
+        decks: {
+          A: makeDeckTelemetry('A', {
+            track: trackA,
+            status: 'playing',
+            currentTime: 30,
+            duration: 240
+          }),
+          B: makeDeckTelemetry('B')
+        },
+        transition: {
+          active: false,
+          fromDeck: 'A',
+          toDeck: 'B',
+          style: 'equal-power',
+          progress: 0,
+          durationSec: 0,
+          bpmDeltaPct: null,
+          tempoMatched: false,
+          keyCompatibilityLabel: null
+        }
+      },
+      startDeckScratch,
+      scratchDeck,
+      endDeckScratch,
+      seekDeck
+    })
+
+    const { container } = await mount(React.createElement(DualDeckView))
+
+    const platterA = container.querySelector('[data-testid="vinyl-platter-A"]') as HTMLElement
+    const platterB = container.querySelector('[data-testid="vinyl-platter-B"]') as HTMLElement
+    const playBtnA = container.querySelector('button[aria-label="Pause Deck A"]') as HTMLElement
+    expect(platterA).not.toBeNull()
+    expect(platterB).not.toBeNull()
+    expect(playBtnA).not.toBeNull()
+
+    // VinylPlatter appears before (above) the transport controls in DOM order
+    expect(Boolean(platterA.compareDocumentPosition(playBtnA) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true)
+
+    // Mock bounding rect for angular scratch math (200x200 centered at 100,100)
+    vi.spyOn(platterA, 'getBoundingClientRect').mockReturnValue({
+      x: 0,
+      y: 0,
+      left: 0,
+      top: 0,
+      right: 200,
+      bottom: 200,
+      width: 200,
+      height: 200,
+      toJSON: () => ({})
+    })
+
+    // Drag clockwise from 12 o'clock (100, 10) to 3 o'clock (190, 100) -> +90 deg (+0.45s)
+    await act(async () => {
+      platterA.dispatchEvent(
+        createPointerEvent('pointerdown', { pointerId: 1, button: 0, clientX: 100, clientY: 10 })
+      )
+    })
+    expect(startDeckScratch).toHaveBeenCalledWith('A')
+    expect(platterA.getAttribute('data-scratching')).toBe('true')
+
+    await act(async () => {
+      platterA.dispatchEvent(
+        createPointerEvent('pointermove', { pointerId: 1, button: 0, clientX: 190, clientY: 100 })
+      )
+    })
+    expect(scratchDeck).toHaveBeenCalled()
+    expect(scratchDeck.mock.calls[0][0]).toBe('A')
+    expect(scratchDeck.mock.calls[0][1]).toBeGreaterThan(0.4)
+
+    await act(async () => {
+      platterA.dispatchEvent(
+        createPointerEvent('pointerup', { pointerId: 1, button: 0, clientX: 190, clientY: 100 })
+      )
+    })
+    expect(endDeckScratch).toHaveBeenCalledWith('A')
+    expect(platterA.getAttribute('data-scratching')).toBe('false')
+
+    // Keyboard ArrowRight nudges playhead forward
+    await act(async () => {
+      platterA.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }))
+    })
+    expect(seekDeck).toHaveBeenCalledWith('A', 30.25)
+  })
+
   it('enforces design-system tokens, contrast, and AnalyserNode mock safety across M2 files', () => {
     const m2Files = [
       'src/renderer/src/components/player/StackedDualWaveform.tsx',
       'src/renderer/src/components/player/RotaryKnob.tsx',
+      'src/renderer/src/components/player/VinylPlatter.tsx',
       'src/renderer/src/components/player/DualDeckView.tsx',
       'src/renderer/src/components/player/AutoDjQueuePanel.tsx'
     ]

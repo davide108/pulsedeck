@@ -317,6 +317,9 @@ interface PlayerState {
   unloadDeck: (deckId: DeckId) => void
   toggleDeckPlayPause: (deckId: DeckId) => Promise<void>
   seekDeck: (deckId: DeckId, timeSec: number) => void
+  startDeckScratch: (deckId: DeckId) => void
+  scratchDeck: (deckId: DeckId, deltaSec: number, velocityRatio?: number) => void
+  endDeckScratch: (deckId: DeckId) => void
   setDeckPlaybackRate: (deckId: DeckId, rate: number) => void
   nudgeDeckPlaybackRate: (deckId: DeckId, delta: number) => void
   syncDeckBpm: (deckId: DeckId) => void
@@ -1377,6 +1380,29 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
       if (!engine) return
       engine.seekDeck(deckId, timeSec)
       syncTelemetryOnce()
+    },
+
+    startDeckScratch: (deckId) => {
+      if (!engine) return
+      engine.startDeckScratch(deckId)
+      syncTelemetryOnce()
+    },
+
+    scratchDeck: (deckId, deltaSec, velocityRatio = 1) => {
+      if (!engine) return
+      engine.scratchDeck(deckId, deltaSec, velocityRatio)
+      syncTelemetryOnce()
+    },
+
+    endDeckScratch: (deckId) => {
+      if (!engine) return
+      engine.endDeckScratch(deckId)
+      const keepRunning = syncTelemetryOnce()
+      if (keepRunning) {
+        ensureTelemetryLoop()
+      } else {
+        stopTelemetryLoop()
+      }
     },
 
     setDeckPlaybackRate: (deckId, rate) => {

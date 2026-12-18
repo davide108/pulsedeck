@@ -7,6 +7,7 @@ import {
   Download,
   ExternalLink,
   FolderCog,
+  FolderPlus,
   Headphones,
   Keyboard,
   Loader2,
@@ -27,6 +28,7 @@ import {
   VolumeX,
   X
 } from 'lucide-react'
+import { FolderManager } from '@/components/library/FolderManager'
 import { useDownloadStore } from '@/store/useDownloadStore'
 import { useLibraryStore } from '@/store/useLibraryStore'
 import { usePartyStore } from '@/store/usePartyStore'
@@ -175,7 +177,7 @@ export function SettingsView() {
   const facets = useLibraryStore((s) => s.facets)
   const activeSettingsTab = useLibraryStore((s) => s.activeSettingsTab)
   const setActiveSettingsTab = useLibraryStore((s) => s.setActiveSettingsTab)
-  const setView = useLibraryStore((s) => s.setView)
+  const addFolder = useLibraryStore((s) => s.addFolder)
   const rescanFolder = useLibraryStore((s) => s.rescanFolder)
 
   const shuffle = usePlayerStore((s) => s.shuffle)
@@ -338,7 +340,7 @@ export function SettingsView() {
   const updateStatus = updateState?.status ?? 'idle'
   const isCheckingUpdate = updateStatus === 'checking'
   const isDownloadingUpdate = updateStatus === 'downloading'
-  const currentVersion = updateState?.currentVersion ?? '2.0.2'
+  const currentVersion = updateState?.currentVersion ?? '2.0.3'
 
   const renderTabIcon = (id: SettingsTabId) => {
     switch (id) {
@@ -1259,6 +1261,44 @@ export function SettingsView() {
     },
     // Library & DSP Analyzer
     {
+      id: 'lib-watched-folders',
+      tabId: 'library',
+      searchText: 'watched folders add remove rescan toggle music library path manage folders',
+      render: () => (
+        <div key="lib-watched-folders" className="space-y-3 py-3.5 first:pt-0 last:pb-0">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
+            <div className="min-w-0">
+              <p className="text-xs font-medium text-slate-100">Watched Folders</p>
+              <p className="mt-0.5 text-[11px] leading-relaxed text-slate-400">
+                {activeFolders.length} of {folders.length} active · Add, pause, rescan, or remove local music folders.
+              </p>
+            </div>
+            <div className="flex shrink-0 flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => void addFolder()}
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-accent px-3 text-xs font-semibold text-white transition-all hover:brightness-110"
+              >
+                <FolderPlus className="h-3.5 w-3.5" />
+                <span>Add Folder</span>
+              </button>
+              {folders.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => void rescanFolder()}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/10 bg-surfaceInset px-3 text-xs font-medium text-slate-200 transition-colors hover:bg-white/10 hover:text-white"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" />
+                  <span>Rescan All</span>
+                </button>
+              )}
+            </div>
+          </div>
+          <FolderManager compact />
+        </div>
+      )
+    },
+    {
       id: 'lib-auto-analyze',
       tabId: 'library',
       searchText: 'library dsp analyzer automatic analyze bpm camelot waveform worker',
@@ -1386,15 +1426,6 @@ export function SettingsView() {
               >
                 <RefreshCw className="h-3.5 w-3.5" />
                 <span>Rescan Folders</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setView('folders')}
-                className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/10 bg-surfaceInset px-3 text-xs font-medium text-slate-200 transition-colors hover:bg-white/10 hover:text-white"
-              >
-                <FolderCog className="h-3.5 w-3.5" />
-                <span>Manage Folders</span>
               </button>
             </div>
           }
