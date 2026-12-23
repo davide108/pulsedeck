@@ -539,7 +539,6 @@ export function TrackTable({
       setAnchorIndex(index)
       return
     }
-    setSelectedIds(new Set([trackId]))
     setAnchorIndex(index)
   }
 

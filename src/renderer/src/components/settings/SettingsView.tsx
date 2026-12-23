@@ -340,7 +340,7 @@ export function SettingsView() {
   const updateStatus = updateState?.status ?? 'idle'
   const isCheckingUpdate = updateStatus === 'checking'
   const isDownloadingUpdate = updateStatus === 'downloading'
-  const currentVersion = updateState?.currentVersion ?? '2.0.3'
+  const currentVersion = updateState?.currentVersion ?? '2.0.4'
 
   const renderTabIcon = (id: SettingsTabId) => {
     switch (id) {

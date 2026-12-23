@@ -867,9 +867,25 @@ describe('PulseDeck 2.0 Phase 2 — Adaptive Shell, Command Palette, Library & T
     useLibraryStore.setState({ tracks: [t1, t2], allTracks: [t1, t2] })
     const { container } = await mount(React.createElement(TrackTable))
 
-    // 1. Right-click single track -> "Send to Mobile"
+    // 0. Plain clicking a track row does NOT select it or open the batch bar; Ctrl+Click toggles selection
     const rows = container.querySelectorAll('[data-track-row]')
     expect(rows.length).toBe(2)
+    await act(async () => {
+      rows[0].dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
+    })
+    expect(rows[0].getAttribute('aria-selected')).toBe('false')
+    expect(container.querySelector('[aria-label="Batch track actions"]')).toBeNull()
+
+    await act(async () => {
+      rows[0].dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey: true }))
+    })
+    expect(rows[0].getAttribute('aria-selected')).toBe('true')
+    await act(async () => {
+      rows[0].dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey: true }))
+    })
+    expect(rows[0].getAttribute('aria-selected')).toBe('false')
+
+    // 1. Right-click single track -> "Send to Mobile"
     await act(async () => {
       rows[0].dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 50, clientY: 50 }))
     })
