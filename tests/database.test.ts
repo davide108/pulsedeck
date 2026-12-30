@@ -751,5 +751,47 @@ describe('database & repositories', () => {
       expect(repos.tracks.getById(track.id)).toBeNull()
       expect(repos.lyrics.get(track.id)).toBeNull()
     })
+
+    it('sorts playlist tracks by playlist_tracks.added_at and exposes playlistAddedAt', () => {
+      const { db, repos } = openTestDb(mode)
+      const folder = repos.folders.add(musicPath('PlaylistAdded'))
+
+      repos.tracks.upsertBatch([
+        makeTrackInput(folder.id, 'pa1', { title: 'First Library Track' }),
+        makeTrackInput(folder.id, 'pa2', { title: 'Second Library Track' })
+      ])
+
+      const t1 = repos.tracks.getByFilePath(musicPath('pa1.mp3'))!
+      const t2 = repos.tracks.getByFilePath(musicPath('pa2.mp3'))!
+      const playlist = repos.playlists.create('Added Order Test')
+      repos.playlists.addTrack(playlist.id, t1.id)
+      repos.playlists.addTrack(playlist.id, t2.id)
+
+      // Set explicit playlist_tracks.added_at values inverted relative to position
+      db.prepare('UPDATE playlist_tracks SET added_at = ? WHERE playlist_id = ? AND track_id = ?').run(
+        2000,
+        playlist.id,
+        t1.id
+      )
+      db.prepare('UPDATE playlist_tracks SET added_at = ? WHERE playlist_id = ? AND track_id = ?').run(
+        1000,
+        playlist.id,
+        t2.id
+      )
+
+      const asc = repos.tracks.query({ playlistId: playlist.id, sortBy: 'added_at', sortDir: 'asc' })
+      expect(asc.map((t) => t.id)).toEqual([t2.id, t1.id])
+      expect(asc[0].playlistAddedAt).toBe(1000)
+      expect(asc[1].playlistAddedAt).toBe(2000)
+
+      const desc = repos.tracks.query({ playlistId: playlist.id, sortBy: 'added_at', sortDir: 'desc' })
+      expect(desc.map((t) => t.id)).toEqual([t1.id, t2.id])
+      expect(desc[0].playlistAddedAt).toBe(2000)
+      expect(desc[1].playlistAddedAt).toBe(1000)
+
+      // Non-playlist query omits playlistAddedAt
+      const allTracks = repos.tracks.query({})
+      expect(allTracks[0].playlistAddedAt).toBeUndefined()
+    })
   })
 })

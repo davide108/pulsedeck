@@ -103,6 +103,7 @@ interface TrackRow {
   play_count: number
   last_played_at: number | null
   added_at: number
+  playlist_added_at?: number | null
   metadata_edited_at: number | null
   liked_at: number | null
 }
@@ -264,6 +265,9 @@ function mapTrackRow(row: TrackRow): TrackRecord {
     playCount: row.play_count,
     lastPlayedAt: row.last_played_at,
     addedAt: row.added_at,
+    ...(row.playlist_added_at !== undefined && row.playlist_added_at !== null
+      ? { playlistAddedAt: row.playlist_added_at }
+      : {}),
     metadataEditedAt: row.metadata_edited_at ?? null,
     isLiked: row.liked_at != null,
     likedAt: row.liked_at ?? null
@@ -705,7 +709,9 @@ export function createRepositories(db: Database.Database) {
       if (filter.sortBy && SORT_COLUMN_MAP[filter.sortBy]) {
         const col = SORT_COLUMN_MAP[filter.sortBy]
         const dir = filter.sortDir === 'desc' ? 'DESC' : 'ASC'
-        if (NULLABLE_SORT_KEYS.has(filter.sortBy)) {
+        if (filter.sortBy === 'added_at' && filter.playlistId != null) {
+          orderByClause = `pt.added_at ${dir}, pt.position ${dir}, t.id ASC`
+        } else if (NULLABLE_SORT_KEYS.has(filter.sortBy)) {
           orderByClause = `CASE WHEN ${col} IS NULL THEN 1 ELSE 0 END ASC, ${col} ${dir}, t.title COLLATE NOCASE ASC`
         } else {
           orderByClause = `${col} ${dir}, t.id ASC`
@@ -728,6 +734,8 @@ export function createRepositories(db: Database.Database) {
       const whereSql = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : ''
       const waveformColumn =
         filter.includeWaveformPeaks === true ? 't.waveform_peaks' : 'NULL AS waveform_peaks'
+      const playlistAddedColumn =
+        filter.playlistId != null ? ', pt.added_at AS playlist_added_at' : ''
       const sql = `
         SELECT t.id, t.folder_id, t.file_path, t.file_size, t.file_mtime, t.format,
                t.title, t.artist, t.album, t.album_artist, t.genre, t.year, t.track_number,
@@ -735,7 +743,7 @@ export function createRepositories(db: Database.Database) {
                t.key_source, t.replaygain_db, t.energy, ${waveformColumn},
                t.intro_cue_sec, t.outro_cue_sec, t.hot_cues, t.beatgrid_offset_sec,
                t.analysis_status, t.is_missing,
-               t.play_count, t.last_played_at, t.added_at, t.metadata_edited_at, t.liked_at
+               t.play_count, t.last_played_at, t.added_at, t.metadata_edited_at, t.liked_at${playlistAddedColumn}
         FROM tracks t
         ${joins.join('\n')}
         ${whereSql}

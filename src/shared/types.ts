@@ -124,6 +124,7 @@ export interface TrackRecord {
   playCount: number
   lastPlayedAt: number | null
   addedAt: number
+  playlistAddedAt?: number | null
   metadataEditedAt?: number | null
   isLiked?: boolean
   likedAt?: number | null

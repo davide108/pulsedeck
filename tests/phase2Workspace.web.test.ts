@@ -718,10 +718,53 @@ describe('PulseDeck 2.0 Phase 2 — Adaptive Shell, Command Palette, Library & T
     expect(openButtons.length).toBe(2)
     expect(openButtons[0].getAttribute('aria-label')).toContain('Alpha Album')
 
-    // 3. PlaylistView inline description edit + drag-reorder handle
+    // 3. PlaylistView inline description edit + drag-reorder handle + Shuffle / icon Send to Mobile / Added column
+    const playTrack = vi.fn(async (_track: TrackRecord, _queue?: TrackRecord[]) => {})
+    const setShuffle = vi.fn()
+    const toggleSort = vi.fn()
+    useLibraryStore.setState({ toggleSort })
+    usePlayerStore.setState({ playTrack, setShuffle })
+
     const { container: plContainer } = await mount(React.createElement(PlaylistView))
     const dragHandles = plContainer.querySelectorAll('button[aria-label^="Drag to reorder "]')
     expect(dragHandles.length).toBe(2)
+
+    // Shuffle button enables shuffle and starts a track from the playlist
+    const shuffleBtn = Array.from(plContainer.querySelectorAll('button')).find(
+      (b) => b.textContent?.trim() === 'Shuffle'
+    ) as HTMLButtonElement
+    expect(shuffleBtn).toBeDefined()
+    await act(async () => {
+      shuffleBtn.click()
+    })
+    expect(setShuffle).toHaveBeenCalledWith(true)
+    expect(playTrack).toHaveBeenCalledTimes(1)
+    expect(tracks).toContain(playTrack.mock.calls[0][0])
+
+    // Send to Mobile is icon-only and sits between Play and Delete
+    const playBtn = Array.from(plContainer.querySelectorAll('button')).find(
+      (b) => b.textContent?.trim() === 'Play'
+    ) as HTMLButtonElement
+    const sendBtn = plContainer.querySelector(
+      'button[aria-label="Send to Mobile"]'
+    ) as HTMLButtonElement
+    const deleteBtn = plContainer.querySelector(
+      'button[title="Delete playlist"]'
+    ) as HTMLButtonElement
+    expect(sendBtn).not.toBeNull()
+    expect(sendBtn.textContent?.trim()).toBe('')
+    expect(Boolean(playBtn.compareDocumentPosition(sendBtn) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true)
+    expect(Boolean(sendBtn.compareDocumentPosition(deleteBtn) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true)
+
+    // Sortable "Added" column header renders inside playlist view and calls toggleSort('added_at')
+    const addedHeaderBtn = Array.from(plContainer.querySelectorAll('button')).find(
+      (b) => b.textContent?.trim() === 'Added'
+    ) as HTMLButtonElement
+    expect(addedHeaderBtn).toBeDefined()
+    await act(async () => {
+      addedHeaderBtn.click()
+    })
+    expect(toggleSort).toHaveBeenCalledWith('added_at')
 
     const editDescBtn = plContainer.querySelector(
       'button[aria-label="Edit playlist description"]'

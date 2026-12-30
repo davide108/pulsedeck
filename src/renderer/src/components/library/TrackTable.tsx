@@ -52,7 +52,7 @@ import type {
   TrackRecord,
   TrackTableColumnsConfig
 } from '@shared/types'
-import { formatBpm, formatDuration, getFileManagerLabel } from '@/utils/format'
+import { formatBpm, formatDuration, formatRelativeDate, getFileManagerLabel } from '@/utils/format'
 
 export interface PlaylistTrackActions {
   onMoveUp: (index: number) => void
@@ -329,6 +329,20 @@ function TrackRow({
           </div>
         )}
 
+        {/* Playlist Date Added */}
+        {playlistActions && (
+          <div
+            className="truncate text-right font-mono text-[11px] tabular-nums text-slate-400"
+            title={
+              (track.playlistAddedAt ?? track.addedAt)
+                ? new Date(track.playlistAddedAt ?? track.addedAt).toLocaleString()
+                : undefined
+            }
+          >
+            {formatRelativeDate(track.playlistAddedAt ?? track.addedAt)}
+          </div>
+        )}
+
         {/* Playlist Reorder / Remove */}
         {playlistActions && (
           <div
@@ -384,6 +398,7 @@ export function TrackTable({
   const filter = useLibraryStore((s) => s.filter)
   const visibleColumns = useLibraryStore((s) => s.visibleTableColumns)
   const toggleSort = useLibraryStore((s) => s.toggleSort)
+  const setFilter = useLibraryStore((s) => s.setFilter)
   const resetFilter = useLibraryStore((s) => s.resetFilter)
   const addFolder = useLibraryStore((s) => s.addFolder)
   const addTrackToPlaylist = useLibraryStore((s) => s.addTrackToPlaylist)
@@ -488,7 +503,10 @@ export function TrackTable({
     if (visibleColumns.energy) cols.push({ def: '100px', minPx: 100 })
     if (visibleColumns.liked) cols.push({ def: '34px', minPx: 34 })
     if (visibleColumns.duration) cols.push({ def: '66px', minPx: 66 })
-    if (playlistActions) cols.push({ def: '84px', minPx: 84 })
+    if (playlistActions) {
+      cols.push({ def: '92px', minPx: 92 })
+      cols.push({ def: '84px', minPx: 84 })
+    }
 
     const sumMin = cols.reduce((acc, c) => acc + c.minPx, 0)
     const gapTotal = Math.max(0, cols.length - 1) * 12 + 40
@@ -955,9 +973,20 @@ export function TrackTable({
               </span>
             )}
 
-            <span className="text-center text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-              #
-            </span>
+            {playlistActions && filter.sortBy ? (
+              <button
+                type="button"
+                onClick={() => setFilter({ sortBy: undefined, sortDir: undefined })}
+                title="Reset to custom playlist order"
+                className="text-center text-[11px] font-semibold uppercase tracking-wider text-accentGlow hover:text-white transition-colors"
+              >
+                #
+              </button>
+            ) : (
+              <span className="text-center text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                #
+              </span>
+            )}
 
             <div className="flex items-center gap-2">
               {renderSortHeader('Title', 'title')}
@@ -981,9 +1010,12 @@ export function TrackTable({
             )}
             {visibleColumns.duration && renderSortHeader('Time', 'duration', 'right')}
             {playlistActions && (
-              <span className="text-right text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                Order
-              </span>
+              <>
+                {renderSortHeader('Added', 'added_at', 'right')}
+                <span className="text-right text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                  Order
+                </span>
+              </>
             )}
           </div>
 

@@ -8,6 +8,7 @@ import {
   Pencil,
   Play,
   Radio,
+  Shuffle,
   Smartphone,
   Trash2,
   TrendingUp,
@@ -64,7 +65,15 @@ export function PlaylistView() {
   const reorderPlaylistTracks = useLibraryStore((s) => s.reorderPlaylistTracks)
 
   const playTrack = usePlayerStore((s) => s.playTrack)
+  const setShuffle = usePlayerStore((s) => s.setShuffle)
   const updateAutoDjConfig = usePlayerStore((s) => s.updateAutoDjConfig)
+
+  const handleShufflePlay = () => {
+    if (tracks.length === 0) return
+    setShuffle(true)
+    const randomIndex = Math.floor(Math.random() * tracks.length)
+    void playTrack(tracks[randomIndex], tracks)
+  }
 
   const playlist =
     activeView === 'playlist' && selectedPlaylistId !== null
@@ -127,29 +136,27 @@ export function PlaylistView() {
 
           {tracks.length > 0 && (
             <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleShufflePlay}
+                title="Shuffle play these tracks"
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-white/10 bg-surfaceInset px-3.5 text-xs font-medium text-slate-200 hover:border-white/20 hover:bg-white/[0.06] hover:text-white transition-colors"
+              >
+                <Shuffle className="h-3.5 w-3.5 text-accentGlow" />
+                <span>Shuffle</span>
+              </button>
               {isLikedView && (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => setSyncSource({ type: 'liked' })}
-                    title="Send Liked Songs playlist & missing tracks to PulseDeck Mobile over Wi-Fi"
-                    className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-white/10 bg-surfaceInset px-3.5 text-xs font-medium text-slate-200 hover:border-white/20 hover:bg-white/[0.06] hover:text-white transition-colors"
-                  >
-                    <Smartphone className="h-3.5 w-3.5 text-slate-400" />
-                    <span>Send to Mobile</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      updateAutoDjConfig({ enabled: true, scope: { type: 'liked' } })
-                      void playTrack(tracks[0], tracks)
-                    }}
-                    className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-accent/35 bg-accent/15 px-3.5 text-xs font-semibold text-white hover:border-accent/50 hover:bg-accent/25 transition-colors"
-                  >
-                    <Radio className="h-3.5 w-3.5 text-accent" />
-                    <span>Auto-DJ Liked</span>
-                  </button>
-                </>
+                <button
+                  type="button"
+                  onClick={() => {
+                    updateAutoDjConfig({ enabled: true, scope: { type: 'liked' } })
+                    void playTrack(tracks[0], tracks)
+                  }}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-accent/35 bg-accent/15 px-3.5 text-xs font-semibold text-white hover:border-accent/50 hover:bg-accent/25 transition-colors"
+                >
+                  <Radio className="h-3.5 w-3.5 text-accent" />
+                  <span>Auto-DJ Liked</span>
+                </button>
               )}
               <button
                 type="button"
@@ -159,6 +166,17 @@ export function PlaylistView() {
                 <Play className="h-3.5 w-3.5" />
                 <span>Play Top Track</span>
               </button>
+              {isLikedView && (
+                <button
+                  type="button"
+                  onClick={() => setSyncSource({ type: 'liked' })}
+                  title="Send to Mobile"
+                  aria-label="Send to Mobile"
+                  className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 bg-surfaceInset text-slate-300 hover:border-accent/40 hover:bg-accent/15 hover:text-white transition-colors"
+                >
+                  <Smartphone className="h-4 w-4" />
+                </button>
+              )}
             </div>
           )}
         </div>
@@ -393,12 +411,12 @@ export function PlaylistView() {
             <>
               <button
                 type="button"
-                onClick={() => setSyncSource({ type: 'playlist', playlistId: playlist.id })}
-                title="Send playlist & missing tracks to PulseDeck Mobile over Wi-Fi"
+                onClick={handleShufflePlay}
+                title="Shuffle play this playlist"
                 className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-white/10 bg-surfaceInset px-3.5 text-xs font-medium text-slate-200 hover:border-white/20 hover:bg-white/[0.06] hover:text-white transition-colors"
               >
-                <Smartphone className="h-3.5 w-3.5 text-slate-400" />
-                <span>Send to Mobile</span>
+                <Shuffle className="h-3.5 w-3.5 text-accentGlow" />
+                <span>Shuffle</span>
               </button>
               <button
                 type="button"
@@ -415,6 +433,15 @@ export function PlaylistView() {
               >
                 <Play className="h-3.5 w-3.5" />
                 <span>Play</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setSyncSource({ type: 'playlist', playlistId: playlist.id })}
+                title="Send to Mobile"
+                aria-label="Send to Mobile"
+                className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 bg-surfaceInset text-slate-300 hover:border-accent/40 hover:bg-accent/15 hover:text-white transition-colors"
+              >
+                <Smartphone className="h-4 w-4" />
               </button>
             </>
           )}

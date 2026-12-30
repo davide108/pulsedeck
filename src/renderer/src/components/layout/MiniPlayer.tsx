@@ -4,6 +4,7 @@ import {
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent
 } from 'react'
+import { motion } from 'motion/react'
 import {
   Heart,
   Maximize2,
@@ -133,9 +134,14 @@ export function MiniPlayer() {
   }
 
   return (
-    <div className="drag-region accent-ambient-bg flex h-screen w-screen flex-col justify-between overflow-hidden bg-obsidian p-3 text-slate-100 select-none border border-white/10">
+    <div className="drag-region accent-ambient-bg flex h-screen w-screen flex-col justify-between overflow-hidden rounded-xl border border-white/10 bg-surface0 p-3 text-slate-100 select-none">
       {/* Top row: Artwork, Info, Expand */}
-      <div className="flex items-center gap-3">
+      <motion.div
+        initial={{ opacity: 0, y: 6 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+        className="flex items-center gap-3"
+      >
         <ArtworkCover
           artworkPath={activeTrack?.artworkPath}
           alt={activeTrack?.album || 'PulseDeck'}
@@ -203,7 +209,7 @@ export function MiniPlayer() {
             <Maximize2 className="h-3.5 w-3.5" />
           </button>
         </div>
-      </div>
+      </motion.div>
 
       {/* Mini Clickable Progress Bar */}
       <div className="no-drag space-y-1">

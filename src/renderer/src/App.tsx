@@ -1,6 +1,7 @@
-import { Suspense, lazy, useEffect } from 'react'
+import { Suspense, lazy, useEffect, useRef } from 'react'
 import { AlertCircle, Info, X } from 'lucide-react'
-import { MotionConfig } from 'motion/react'
+import { MotionConfig, motion } from 'motion/react'
+import { MiniPlayer } from '@/components/layout/MiniPlayer'
 import { Sidebar } from '@/components/layout/Sidebar'
 import { TitleBar } from '@/components/layout/TitleBar'
 import { FilterBar } from '@/components/library/FilterBar'
@@ -14,9 +15,6 @@ import { useLibraryStore } from '@/store/useLibraryStore'
 import { usePartyStore } from '@/store/usePartyStore'
 import { usePlayerStore } from '@/store/usePlayerStore'
 
-const MiniPlayer = lazy(() =>
-  import('@/components/layout/MiniPlayer').then((m) => ({ default: m.MiniPlayer }))
-)
 const AlbumGrid = lazy(() =>
   import('@/components/library/AlbumGrid').then((m) => ({ default: m.AlbumGrid }))
 )
@@ -107,6 +105,12 @@ function MainApp() {
   const initDownloads = useDownloadStore((s) => s.init)
 
   const isMiniPlayer = usePlayerStore((s) => s.isMiniPlayer)
+  const hasToggledMiniRef = useRef(false)
+  const prevMiniRef = useRef(isMiniPlayer)
+  if (prevMiniRef.current !== isMiniPlayer) {
+    prevMiniRef.current = isMiniPlayer
+    hasToggledMiniRef.current = true
+  }
   const nowPlayingOpen = usePlayerStore((s) => s.nowPlayingOpen)
   const toasts = usePlayerStore((s) => s.toasts)
   const dismissToast = usePlayerStore((s) => s.dismissToast)
@@ -161,9 +165,15 @@ function MainApp() {
 
   if (isMiniPlayer) {
     return (
-      <Suspense fallback={null}>
+      <motion.div
+        key="mini-shell"
+        initial={{ opacity: 0, scale: 0.92, y: 10 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+        className="h-screen w-screen overflow-hidden bg-surface0"
+      >
         <MiniPlayer />
-      </Suspense>
+      </motion.div>
     )
   }
 
@@ -213,7 +223,13 @@ function MainApp() {
   const showListenChrome = workspaceMode === 'listen' && activeView !== 'settings'
 
   return (
-    <div className="accent-ambient-bg flex h-screen w-screen flex-col overflow-hidden bg-surface0 text-slate-100">
+    <motion.div
+      key="full-shell"
+      initial={hasToggledMiniRef.current ? { opacity: 0, scale: 0.975 } : false}
+      animate={{ opacity: 1, scale: 1 }}
+      transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+      className="accent-ambient-bg flex h-screen w-screen flex-col overflow-hidden bg-surface0 text-slate-100"
+    >
       <TitleBar />
 
       <div className="flex min-h-0 flex-1 overflow-hidden">
@@ -356,7 +372,7 @@ function MainApp() {
           })}
         </div>
       )}
-    </div>
+    </motion.div>
   )
 }
 
