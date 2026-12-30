@@ -90,9 +90,9 @@ export function PlayerBar() {
   }
 
   return (
-    <footer className="relative z-30 flex h-[88px] shrink-0 items-center justify-between gap-5 border-t border-white/[0.08] bg-surface2 px-5 select-none">
+    <footer className="relative z-30 flex h-[88px] shrink-0 items-center justify-between gap-3 border-t border-white/[0.08] bg-surface2 px-3 select-none lg:gap-5 lg:px-5">
       {/* Left: Track Info */}
-      <div className="flex w-[28%] min-w-[220px] max-w-[340px] items-center gap-1.5">
+      <div className="flex min-w-0 flex-1 max-w-[340px] items-center gap-1.5 xl:w-[27%] xl:flex-none">
         <button
           type="button"
           onClick={handleNowPlayingTrackClick}
@@ -175,10 +175,10 @@ export function PlayerBar() {
       </div>
 
       {/* Center: Transport + Waveform Scrubber */}
-      <div className="flex flex-1 max-w-3xl flex-col items-center gap-1">
+      <div className="flex min-w-0 flex-[1.35] max-w-3xl flex-col items-center gap-1">
         {/* Controls & Live Transition Indicator */}
-        <div className="flex w-full items-center justify-center gap-3">
-          <div className="flex flex-1 items-center justify-end">
+        <div className="flex w-full min-w-0 items-center justify-center gap-2 lg:gap-3">
+          <div className="flex min-w-0 flex-1 items-center justify-end">
             {tr.active && (
               <button
                 type="button"
@@ -279,16 +279,16 @@ export function PlayerBar() {
             </button>
           </div>
 
-          <div className="flex flex-1 items-center justify-start">
+          <div className="flex min-w-0 flex-1 items-center justify-start">
             {autoDjEnabled && (
               <button
                 type="button"
                 disabled={!activeTrack || queueLength === 0}
                 onClick={() => void triggerManualCrossfade()}
                 title="Crossfade into next Auto-Mix track now"
-                className="inline-flex h-7 items-center gap-1 rounded-full border border-white/10 bg-white/[0.05] px-2.5 text-[11px] font-semibold text-slate-200 hover:border-accent/40 hover:bg-accent/15 hover:text-white disabled:opacity-35 transition-colors"
+                className="inline-flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-white/10 bg-white/[0.05] px-2 text-[11px] font-semibold text-slate-200 hover:border-accent/40 hover:bg-accent/15 hover:text-white disabled:opacity-35 transition-colors xl:px-2.5"
               >
-                <Wand2 className="h-3 w-3 text-accentGlow" />
+                <Wand2 className="h-3 w-3 shrink-0 text-accentGlow" />
                 <span>Mix Next</span>
               </button>
             )}
@@ -318,26 +318,26 @@ export function PlayerBar() {
       </div>
 
       {/* Right: Auto-Mix, Volume, Drawer / Lyrics / Expand */}
-      <div className="flex w-[28%] min-w-[290px] max-w-[380px] items-center justify-end gap-2">
+      <div className="flex shrink-0 items-center justify-end gap-1.5 xl:gap-2">
         <button
           type="button"
           onClick={toggleAutoDj}
           title="Toggle Auto-Mix harmonic transitions (D)"
-          className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[11px] font-semibold transition-colors ${
+          className={`inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 text-[11px] font-semibold transition-colors xl:px-3 ${
             autoDjEnabled
               ? 'border-accent/50 bg-accent/20 text-white'
               : 'border-white/10 bg-surfaceInset text-slate-300 hover:border-white/20 hover:text-white'
           }`}
         >
-          <Radio className={`h-3.5 w-3.5 ${autoDjEnabled ? 'text-accentGlow animate-pulse' : 'text-slate-400'}`} />
+          <Radio className={`h-3.5 w-3.5 shrink-0 ${autoDjEnabled ? 'text-accentGlow animate-pulse' : 'text-slate-400'}`} />
           <span>Auto-Mix</span>
-          <kbd className="rounded border border-white/10 bg-surface0/70 px-1.5 py-0.5 font-mono text-[11px] leading-none text-slate-300">
+          <kbd className="hidden rounded border border-white/10 bg-surface0/70 px-1.5 py-0.5 font-mono text-[11px] leading-none text-slate-300 xl:inline-block">
             D
           </kbd>
         </button>
 
         {/* Volume */}
-        <div className="group/vol relative flex items-center gap-2 rounded-xl border border-white/10 bg-surfaceInset px-2.5 py-1.5 hover:border-white/20 transition-colors">
+        <div className="group/vol relative flex shrink-0 items-center gap-1.5 rounded-xl border border-white/10 bg-surfaceInset px-2 py-1.5 hover:border-white/20 transition-colors xl:gap-2 xl:px-2.5">
           <button
             type="button"
             onClick={toggleMute}
@@ -356,7 +356,7 @@ export function PlayerBar() {
             onChange={(e) => setVolume(Number(e.target.value))}
             aria-label="Master volume"
             title={`Master volume: ${effectiveVolumePct}%`}
-            className="studio-range w-20 cursor-pointer"
+            className="studio-range w-14 cursor-pointer xl:w-20"
           />
           <span
             aria-hidden="true"
