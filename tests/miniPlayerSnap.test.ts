@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import {
   computeDefaultMiniPlayerBounds,
   computeMiniPlayerSnapBounds,
-  interpolateWindowBounds,
   MINI_DEFAULT_MARGIN_PX,
   MINI_SNAP_MARGIN_PX
 } from '../src/main/window/miniPlayerSnap'
@@ -121,18 +120,5 @@ describe('miniPlayerSnap helpers', () => {
       width: MINI_W,
       height: MINI_H
     })
-  })
-
-  it('interpolates window bounds with cubic ease-out', () => {
-    const from = { x: 100, y: 100, width: 1200, height: 800 }
-    const to = { x: 1500, y: 800, width: 400, height: 160 }
-
-    expect(interpolateWindowBounds(from, to, 0)).toEqual(from)
-    expect(interpolateWindowBounds(from, to, 1)).toEqual(to)
-
-    const mid = interpolateWindowBounds(from, to, 0.5)
-    // Cubic ease-out at t=0.5 is 1 - 0.5^3 = 0.875
-    expect(mid.x).toBe(Math.round(100 + 1400 * 0.875))
-    expect(mid.width).toBe(Math.round(1200 - 800 * 0.875))
   })
 })

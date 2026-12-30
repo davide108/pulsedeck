@@ -86,22 +86,3 @@ export function computeDefaultMiniPlayerBounds(
     height: Math.round(height)
   }
 }
-
-/**
- * Cubic ease-out interpolation between two window rectangles for smooth Mini-Player transitions.
- */
-export function interpolateWindowBounds(
-  from: Rectangle,
-  to: Rectangle,
-  rawProgress: number
-): Rectangle {
-  const t = clamp(rawProgress, 0, 1)
-  const eased = 1 - Math.pow(1 - t, 3)
-
-  return {
-    x: Math.round(from.x + (to.x - from.x) * eased),
-    y: Math.round(from.y + (to.y - from.y) * eased),
-    width: Math.round(from.width + (to.width - from.width) * eased),
-    height: Math.round(from.height + (to.height - from.height) * eased)
-  }
-}

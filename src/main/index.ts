@@ -37,8 +37,7 @@ import { PlaylistSyncService } from './sync/playlistSyncService'
 import { createUpdateService } from './updater/updateService'
 import {
   computeDefaultMiniPlayerBounds,
-  computeMiniPlayerSnapBounds,
-  interpolateWindowBounds
+  computeMiniPlayerSnapBounds
 } from './window/miniPlayerSnap'
 
 const DEFAULT_WIDTH = 1360
@@ -77,69 +76,19 @@ let restoreBounds: Rectangle | null = null
 let lastMiniBounds: Rectangle | null = null
 let wasMaximizedBeforeMini = false
 let isProgrammaticMove = false
-let miniAnimTimer: ReturnType<typeof setInterval> | null = null
 let miniSnapTimer: ReturnType<typeof setTimeout> | null = null
 let boundsSaveTimer: ReturnType<typeof setTimeout> | null = null
 let tracksChangedTimer: ReturnType<typeof setTimeout> | null = null
 
 function cancelMiniWindowTimers(): void {
-  if (miniAnimTimer) {
-    clearInterval(miniAnimTimer)
-    miniAnimTimer = null
-  }
   if (miniSnapTimer) {
     clearTimeout(miniSnapTimer)
     miniSnapTimer = null
   }
 }
 
-function animateWindowBounds(
-  win: BrowserWindow,
-  from: Rectangle,
-  to: Rectangle,
-  durationMs: number,
-  onComplete?: () => void
-): void {
-  cancelMiniWindowTimers()
-  if (win.isDestroyed()) return
-
-  if (
-    durationMs <= 0 ||
-    (from.x === to.x && from.y === to.y && from.width === to.width && from.height === to.height)
-  ) {
-    isProgrammaticMove = true
-    try {
-      win.setBounds(to)
-    } finally {
-      isProgrammaticMove = false
-    }
-    onComplete?.()
-    return
-  }
-
-  const startMs = Date.now()
-  miniAnimTimer = setInterval(() => {
-    if (win.isDestroyed()) {
-      cancelMiniWindowTimers()
-      return
-    }
-    const progress = Math.min(1, (Date.now() - startMs) / durationMs)
-    const nextRect = interpolateWindowBounds(from, to, progress)
-    isProgrammaticMove = true
-    try {
-      win.setBounds(nextRect)
-    } finally {
-      isProgrammaticMove = false
-    }
-    if (progress >= 1) {
-      cancelMiniWindowTimers()
-      onComplete?.()
-    }
-  }, 10)
-}
-
 function snapMiniPlayerToDisplayEdge(win: BrowserWindow): void {
-  if (!isMiniPlayer || isProgrammaticMove || miniAnimTimer || win.isDestroyed()) return
+  if (!isMiniPlayer || isProgrammaticMove || win.isDestroyed()) return
   const currentBounds = win.getBounds()
   const displayWork = screen.getDisplayMatching(currentBounds).workArea
   const snapped = computeMiniPlayerSnapBounds(
@@ -148,7 +97,12 @@ function snapMiniPlayerToDisplayEdge(win: BrowserWindow): void {
   )
   lastMiniBounds = snapped
   if (snapped.x !== currentBounds.x || snapped.y !== currentBounds.y) {
-    animateWindowBounds(win, currentBounds, snapped, 110)
+    isProgrammaticMove = true
+    try {
+      win.setBounds(snapped)
+    } finally {
+      isProgrammaticMove = false
+    }
   }
 }
 
@@ -680,20 +634,16 @@ if (gotSingleInstanceLock) {
       setMiniPlayer: (enabled: boolean) => {
         if (!mainWindow || mainWindow.isDestroyed() || enabled === isMiniPlayer) return
         const win = mainWindow
-        const reducedEffects = repos.settings.getAll().appearance.reducedEffects
-        const animDuration = reducedEffects ? 0 : 210
 
         if (enabled) {
           cancelMiniWindowTimers()
           wasMaximizedBeforeMini = win.isMaximized()
-          const startBounds = win.getBounds()
-          restoreBounds = wasMaximizedBeforeMini ? win.getNormalBounds() : startBounds
+          restoreBounds = wasMaximizedBeforeMini ? win.getNormalBounds() : win.getBounds()
 
           if (wasMaximizedBeforeMini) {
             isProgrammaticMove = true
             try {
               win.unmaximize()
-              win.setBounds(startBounds)
             } finally {
               isProgrammaticMove = false
             }
@@ -704,6 +654,7 @@ if (gotSingleInstanceLock) {
             win.setWindowButtonVisibility(false)
           }
           win.setMinimumSize(MINI_WIDTH, MINI_HEIGHT)
+          win.setResizable(false)
           win.setMaximizable(false)
           win.setAlwaysOnTop(true)
 
@@ -722,18 +673,18 @@ if (gotSingleInstanceLock) {
           )
           lastMiniBounds = targetBounds
 
+          isProgrammaticMove = true
+          try {
+            win.setBounds(targetBounds)
+          } finally {
+            isProgrammaticMove = false
+          }
           emitWindowState()
-          animateWindowBounds(win, startBounds, targetBounds, animDuration, () => {
-            if (!win.isDestroyed() && isMiniPlayer) {
-              win.setResizable(false)
-            }
-          })
           return
         }
 
         cancelMiniWindowTimers()
-        const startMiniBounds = win.getBounds()
-        lastMiniBounds = startMiniBounds
+        lastMiniBounds = win.getBounds()
         isMiniPlayer = false
         if (process.platform === 'darwin') {
           win.setWindowButtonVisibility(true)
@@ -741,6 +692,7 @@ if (gotSingleInstanceLock) {
         win.setAlwaysOnTop(false)
         win.setMaximizable(true)
         win.setResizable(true)
+        win.setMinimumSize(MIN_WIDTH, MIN_HEIGHT)
 
         const validated = validateWindowBounds(
           restoreBounds
@@ -753,19 +705,16 @@ if (gotSingleInstanceLock) {
               }
             : null
         )
-        const targetDisplayWork = screen.getDisplayMatching(validated.bounds).workArea
-        const targetBounds = wasMaximizedBeforeMini ? targetDisplayWork : validated.bounds
-
-        emitWindowState()
-        animateWindowBounds(win, startMiniBounds, targetBounds, animDuration, () => {
-          if (win.isDestroyed() || isMiniPlayer) return
-          win.setMinimumSize(MIN_WIDTH, MIN_HEIGHT)
+        isProgrammaticMove = true
+        try {
+          win.setBounds(validated.bounds)
           if (wasMaximizedBeforeMini) {
             win.maximize()
-          } else {
-            win.setBounds(validated.bounds)
           }
-        })
+        } finally {
+          isProgrammaticMove = false
+        }
+        emitWindowState()
       }
     }
 
